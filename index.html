@@ -372,9 +372,14 @@ function save(){if(TOUR)return;S.updated=Date.now();try{localStorage.setItem(KEY
 const TOPIC='forma-dan-plan-k7m3x9';
 function bridgeData(){const days=[...new Set(S.workouts.map(w=>dkey(new Date(w.start))))].sort().slice(-80),last=S.workouts.length?S.workouts.reduce((a,b)=>a.start>b.start?a:b):null;
   return{v:1,days,planned:planDays(activePlan()),last:last?{date:dkey(new Date(last.start)),min:Math.round((last.end-last.start)/60000)}:null}}
-async function bridge(force){if(TOUR||S.demo)return;try{const body=JSON.stringify(bridgeData()),prev=localStorage.getItem('forma.bridge')||'',[pb,pt]=[prev.slice(14),+prev.slice(0,13)||0];
-  if(!force&&body===pb&&Date.now()-pt<6*3600e3)return;
-  const r=await fetch('https://ntfy.sh/'+TOPIC,{method:'POST',body});if(r.ok)localStorage.setItem('forma.bridge',String(Date.now()).padStart(13,'0')+'|'+body)}catch(e){}}
+const setBridge=t=>{try{localStorage.setItem('forma.bridge.status',JSON.stringify({t,at:Date.now()}))}catch(e){}const el=document.getElementById('bstat');if(el)el.textContent=bridgeText()};
+function bridgeText(){if(S.demo)return'Виджет: не получает данные, пока включён пример';let s=null;try{s=JSON.parse(localStorage.getItem('forma.bridge.status'))}catch(e){}
+  if(!s)return'Виджет: данные ещё не отправлялись';const d=new Date(s.at),hm=pad(d.getHours())+':'+pad(d.getMinutes());return s.t==='ok'?'Виджет: данные отправлены в '+hm:'Виджет: не удалось отправить ('+hm+'), нет связи с ntfy'}
+async function bridge(force){if(TOUR||S.demo)return false;try{const body=JSON.stringify(bridgeData()),prev=localStorage.getItem('forma.bridge')||'',[pb,pt]=[prev.slice(14),+prev.slice(0,13)||0];
+  if(!force&&body===pb&&Date.now()-pt<6*3600e3)return true;
+  let ok=false;try{ok=(await fetch('https://ntfy.sh/'+TOPIC,{method:'POST',body})).ok}catch(e){}
+  if(!ok){try{ok=(await fetch('https://ntfy.sh/'+TOPIC+'/publish?message='+encodeURIComponent(body))).ok}catch(e){}}
+  if(ok)localStorage.setItem('forma.bridge',String(Date.now()).padStart(13,'0')+'|'+body);setBridge(ok?'ok':'fail');return ok}catch(e){setBridge('fail');return false}}
 async function push(){if(!db||!uid)return;try{await db.doc(`data/users/${uid}/state`).set({json:JSON.stringify(S),updated:S.updated})}catch(e){}}
 
 const activePlan=()=>S.plans.find(p=>p.id===S.active)||null;
@@ -620,7 +625,9 @@ function vSettings(){
   <div class="fld"><label class="mut" for="si"><small>шаг, изолирующие (кг)</small></label><input id="si" type="text" inputmode="decimal" autocomplete="off" min="0.25" data-f="set" data-k="stepIso" value="${st.stepIso}"></div></div></section>
   <section class="card"><h2 class="ttl">данные<button class="inf" data-a="info" data-v="data" aria-label="Что это">i</button></h2><div class="row"><button data-a="tour">${ic('play')} Тур: как это работает</button>
   ${S.demo?`<button data-a="demo-clear">Убрать пример данных</button>`:`<button data-a="demo-load">Загрузить пример</button>`}
-  <button data-a="copy" data-v="export">Скопировать всё (JSON)</button></div>
+  <button data-a="copy" data-v="export">Скопировать всё (JSON)</button>
+  ${S.demo?'':`<button data-a="bridge-now">Отправить в виджет</button>`}</div>
+  <p style="margin:10px 0 0"><small class="mut" id="bstat">${esc(bridgeText())}</small></p>
   <div class="fld" style="margin-top:10px"><label class="mut" for="imp"><small>Импорт: вставь JSON и нажми кнопку</small></label><textarea id="imp"></textarea></div><button data-a="import">Импортировать</button></section>
   ${apiCard()}`;
 }
@@ -742,6 +749,7 @@ document.addEventListener('click',e=>{
     case 'sess-cancel-yes':S.session=null;save();closeModal();renderSess();render();break;
     case 'timer':restModal();break;
     case 'info':showPop(b);break;
+    case 'bridge-now':bridge(true).then(ok=>toast(ok?'Отправлено в виджет':'Не удалось отправить'));break;
     case 'upd-go':if(ONSITE)location.reload();else location.href=SITE;break;
     case 'tour':tourStart();break;
     case 'demo-ask':modal(head('Убрать пример?')+`<p class="mut">Пример тренировок и плана удалится, журнал станет пустым. Потом создай свой план во вкладке «План». Пример можно вернуть в «Настройках».</p><div class="row"><button data-a="close">Оставить</button><button class="pri" data-a="demo-clear">Убрать и начать</button></div>`);break;
@@ -827,7 +835,7 @@ function showPop(b){if(popFor===b){hidePop();return}hidePop();const p=$('#pop');
 addEventListener('scroll',hidePop,true);addEventListener('resize',hidePop);
 
 /* ---------- обновления ---------- */
-const APP_VERSION='2026.12.16-2',SITE='https://dan-plan.github.io/forma/',ONSITE=location.hostname==='dan-plan.github.io';
+const APP_VERSION='2026.12.16-3',SITE='https://dan-plan.github.io/forma/',ONSITE=location.hostname==='dan-plan.github.io';
 const newer=(a,b)=>String(a).localeCompare(String(b),'en',{numeric:true})>0;
 async function checkUpdate(){try{const r=await fetch(SITE+'version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).version;
   if(!newer(v,APP_VERSION))return;
