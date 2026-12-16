@@ -369,16 +369,15 @@ const applyTheme=()=>{const t=theme(),m=S.settings.mode==='light'?'light':'dark'
 let db=null,uid=null,syncT=null,TOUR=null;
 function save(){if(TOUR)return;S.updated=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}clearTimeout(syncT);syncT=setTimeout(()=>{push();bridge()},1500);emit('change')}
 /* мост для виджета: сводка уходит в ntfy, виджет её забирает */
-const TOPIC='forma-dan-plan-k7m3x9';
+const STORE='https://api.restful-api.dev/objects/ff808181a2289a8e01a280a804326d06';
 function bridgeData(){const days=[...new Set(S.workouts.map(w=>dkey(new Date(w.start))))].sort().slice(-80),last=S.workouts.length?S.workouts.reduce((a,b)=>a.start>b.start?a:b):null;
   return{v:1,days,planned:planDays(activePlan()),last:last?{date:dkey(new Date(last.start)),min:Math.round((last.end-last.start)/60000)}:null}}
 const setBridge=t=>{try{localStorage.setItem('forma.bridge.status',JSON.stringify({t,at:Date.now()}))}catch(e){}const el=document.getElementById('bstat');if(el)el.textContent=bridgeText()};
 function bridgeText(){if(S.demo)return'Виджет: не получает данные, пока включён пример';let s=null;try{s=JSON.parse(localStorage.getItem('forma.bridge.status'))}catch(e){}
-  if(!s)return'Виджет: данные ещё не отправлялись';const d=new Date(s.at),hm=pad(d.getHours())+':'+pad(d.getMinutes());return s.t==='ok'?'Виджет: данные отправлены в '+hm:'Виджет: не удалось отправить ('+hm+'), нет связи с ntfy'}
+  if(!s)return'Виджет: данные ещё не отправлялись';const d=new Date(s.at),hm=pad(d.getHours())+':'+pad(d.getMinutes());return s.t==='ok'?'Виджет: данные отправлены в '+hm:'Виджет: не удалось отправить ('+hm+'), нет связи с хранилищем'}
 async function bridge(force){if(TOUR||S.demo)return false;try{const body=JSON.stringify(bridgeData()),prev=localStorage.getItem('forma.bridge')||'',[pb,pt]=[prev.slice(14),+prev.slice(0,13)||0];
   if(!force&&body===pb&&Date.now()-pt<6*3600e3)return true;
-  let ok=false;try{ok=(await fetch('https://ntfy.sh/'+TOPIC,{method:'POST',body})).ok}catch(e){}
-  if(!ok){try{ok=(await fetch('https://ntfy.sh/'+TOPIC+'/publish?message='+encodeURIComponent(body))).ok}catch(e){}}
+  let ok=false;try{ok=(await fetch(STORE,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'forma',data:JSON.parse(body)})})).ok}catch(e){}
   if(ok)localStorage.setItem('forma.bridge',String(Date.now()).padStart(13,'0')+'|'+body);setBridge(ok?'ok':'fail');return ok}catch(e){setBridge('fail');return false}}
 async function push(){if(!db||!uid)return;try{await db.doc(`data/users/${uid}/state`).set({json:JSON.stringify(S),updated:S.updated})}catch(e){}}
 
@@ -835,7 +834,7 @@ function showPop(b){if(popFor===b){hidePop();return}hidePop();const p=$('#pop');
 addEventListener('scroll',hidePop,true);addEventListener('resize',hidePop);
 
 /* ---------- обновления ---------- */
-const APP_VERSION='2026.12.16-3',SITE='https://dan-plan.github.io/forma/',ONSITE=location.hostname==='dan-plan.github.io';
+const APP_VERSION='2026.12.16-4',SITE='https://dan-plan.github.io/forma/',ONSITE=location.hostname==='dan-plan.github.io';
 const newer=(a,b)=>String(a).localeCompare(String(b),'en',{numeric:true})>0;
 async function checkUpdate(){try{const r=await fetch(SITE+'version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).version;
   if(!newer(v,APP_VERSION))return;
