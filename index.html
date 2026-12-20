@@ -107,6 +107,17 @@ main{max-width:980px;margin:auto;padding:14px}
 .ov.show{display:block}
 .ovin{max-width:640px;margin:auto;padding:14px 14px 120px}
 .clock{font-size:46px;font-weight:700;text-align:center;letter-spacing:1px;margin:8px 0}
+.phshow{position:relative;aspect-ratio:3/4;max-height:340px;margin:0 auto;border-radius:var(--r);overflow:hidden;background:var(--bg);border:1px solid var(--edge)}
+.phshow img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .8s}
+.phshow img.on{opacity:1}
+.phcap{position:absolute;left:8px;bottom:8px;background:rgba(0,0,0,.65);color:#fff;font-size:13px;padding:3px 8px;border-radius:4px;text-shadow:none}
+.phcmp{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.phcmp figure,.phgrid figure{margin:0}.phcmp img,.phgrid img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:var(--r);border:1px solid var(--edge);display:block}
+.phcmp figcaption,.phgrid figcaption{font-size:13px;color:var(--mut);margin-top:4px;display:flex;justify-content:space-between;align-items:center}
+.phgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.phadd{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--edge);border-radius:20px;padding:4px 12px;min-height:34px;color:var(--mut);cursor:pointer}
+.phadd.due{border-color:var(--acc);color:var(--on);background:var(--acc)}
+.phempty{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
 .exline{display:flex;gap:8px;align-items:stretch;margin-bottom:8px}.exline .exb{flex:1;margin:0}
 .gbtn{flex:none;min-height:40px;padding:6px 10px;font-size:13px;color:var(--mut);display:inline-flex;align-items:center;gap:6px}
 .exline .gbtn{min-height:52px}
@@ -550,6 +561,28 @@ function flameSVG(l){
 const flameTxt=['огонь погас','искра','разгорается','горит','пылает','легенда'];
 const plural=(n,a,b,c)=>{n=Math.abs(n)%100;const m=n%10;return n>10&&n<20?c:m>1&&m<5?b:m===1?a:c};
 
+/* ---- фото прогресса: хранятся только на этом устройстве (IndexedDB) ---- */
+let PH=[],phIdx=0,phPlay=true,phCmp=false;
+const idb=()=>new Promise((res,rej)=>{try{const r=indexedDB.open('forma-photos',1);r.onupgradeneeded=()=>r.result.createObjectStore('p',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}});
+const idbDo=(mode,fn)=>idb().then(d=>new Promise((res,rej)=>{const t=d.transaction('p',mode),s=t.objectStore('p'),q=fn(s);t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)}));
+async function loadPhotos(){try{const all=await idbDo('readonly',s=>s.getAll());PH.forEach(p=>URL.revokeObjectURL(p.url));PH=(all||[]).sort((a,b)=>a.t-b.t).map(p=>({id:p.id,t:p.t,url:URL.createObjectURL(p.blob)}));phIdx=Math.max(0,PH.length-1)}catch(e){PH=[]}if(ui.view==='overview')render()}
+async function addPhoto(file){try{const bmp=await createImageBitmap(file),k=Math.min(1,1000/Math.max(bmp.width,bmp.height)),c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
+  const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.82));await idbDo('readwrite',s=>s.put({id:'ph'+Date.now(),t:Date.now(),blob}));toast('Фото недели сохранено');await loadPhotos()}catch(e){toast('Не удалось сохранить фото')}}
+const photoDue=()=>!PH.length||Date.now()-PH[PH.length-1].t>=7*864e5;
+const weekOf=t=>PH.length?Math.floor((t-PH[0].t)/(7*864e5))+1:1;
+function photoCard(){
+  const pick=`<label class="phadd${photoDue()?' due':''}">${ic('plus')} ${photoDue()?'Фото недели':'Ещё фото'}<input type="file" accept="image/*" data-f="photo" hidden></label>`;
+  if(!PH.length)return `<section class="card"><h2 class="ttl">преображение${`<button class="inf" data-a="info" data-v="photos" aria-label="Что это">i</button>`}</h2><div class="phempty"><p class="mut" style="margin:0"><small>Фотографируй тело раз в неделю — здесь появится слайд-шоу твоего прогресса.</small></p>${pick}</div></section>`;
+  const a=PH[0],z=PH[PH.length-1];
+  const show=phCmp&&PH.length>1?`<div class="phcmp"><figure><img src="${a.url}" alt="Было"><figcaption>было · ${fdate(a.t)}</figcaption></figure><figure><img src="${z.url}" alt="Стало"><figcaption>стало · ${fdate(z.t)}</figcaption></figure></div>`
+    :`<div class="phshow" id="phshow">${PH.map((p,i)=>`<img src="${p.url}" alt="Фото ${fdate(p.t)}" class="${i===phIdx?'on':''}">`).join('')}<div class="phcap" id="phcap">неделя ${weekOf(PH[phIdx].t)} · ${fdate(PH[phIdx].t)}</div></div>`;
+  return `<section class="card"><h2 class="ttl">преображение<button class="inf" data-a="info" data-v="photos" aria-label="Что это">i</button><small class="mut">${PH.length} фото</small></h2>${show}
+  <div class="row" style="margin-top:10px">${pick}${PH.length>1?`<button class="chip${phCmp?' on':''}" data-a="ph-cmp">было / стало</button>`:''}${!phCmp&&PH.length>1?`<button class="chip" data-a="ph-play" aria-label="${phPlay?'Пауза':'Играть'}">${phPlay?'❚❚':'▶'}</button>`:''}<button class="chip" data-a="ph-all">все фото</button></div></section>`;
+}
+function phStep(d){const sh=$('#phshow');if(!sh||PH.length<2)return;phIdx=(phIdx+d+PH.length)%PH.length;sh.querySelectorAll('img').forEach((im,i)=>im.classList.toggle('on',i===phIdx));const c=$('#phcap');if(c)c.textContent=`неделя ${weekOf(PH[phIdx].t)} · ${fdate(PH[phIdx].t)}`}
+setInterval(()=>{if(phPlay&&!phCmp&&ui.view==='overview'&&!document.hidden)phStep(1)},2200);
+function phGallery(){modal(head('Все фото')+(PH.length?`<div class="phgrid">${[...PH].reverse().map(p=>`<figure><img src="${p.url}" alt="Фото ${fdate(p.t)}"><figcaption>${fdate(p.t)} · нед. ${weekOf(p.t)}<button class="inf" data-a="ph-del" data-v="${p.id}" aria-label="Удалить фото">×</button></figcaption></figure>`).join('')}</div>`:'<p class="mut">Фото пока нет.</p>')+`<p class="mut"><small>Фото хранятся только на этом телефоне и никуда не отправляются.</small></p>`)}
+
 function vOverview(){
   const n=streak(),l=flameLvl(n),p=activePlan(),wd=wday(new Date());
   const todayList=p?.days?.[wd]||[];
@@ -560,7 +593,7 @@ function vOverview(){
     </div></div>
     ${S.session?`<button class="start" data-a="sess-open">${ic('play')} Продолжить тренировку</button>`:`<button class="start" data-a="start">${ic('play')} Начать тренировку</button>`}
     <small class="mut" style="display:block;margin-top:6px;text-align:center">${todayList.length?`Сегодня по плану: ${todayList.length} ${plural(todayList.length,'упражнение','упражнения','упражнений')}`:'На сегодня плана нет — выберешь при старте'}</small></section>`;
-  return hero+`<div class="g2">${heatCard()}${radarCard()}</div><div style="height:12px"></div>${planCard()}`;
+  return (TOUR?'':photoCard())+hero+`<div class="g2">${heatCard()}${radarCard()}</div><div style="height:12px"></div>${planCard()}`;
 }
 function heatCard(){
   const cnt=dayCounts(),today=new Date();today.setHours(12,0,0,0);
@@ -845,6 +878,11 @@ document.addEventListener('click',e=>{
     case 'timer':restModal();break;
     case 'info':showPop(b);break;
     case 'guide':guideModal(v);break;
+    case 'ph-cmp':phCmp=!phCmp;render();break;
+    case 'ph-play':phPlay=!phPlay;render();break;
+    case 'ph-all':phGallery();break;
+    case 'ph-del':modal(head('Удалить фото?')+`<p class="mut">Фото удалится с этого телефона без возможности вернуть.</p><div class="row"><button data-a="ph-all">Отмена</button><button class="pri" data-a="ph-del-yes" data-v="${v}">Удалить</button></div>`);break;
+    case 'ph-del-yes':idbDo('readwrite',s=>s.delete(v)).then(loadPhotos).then(()=>{phGallery();toast('Фото удалено')});break;
     case 'bridge-on':S.settings.widgetLink=true;save();render();bridge(true).then(ok=>toast(ok?'Виджет связан':'Не удалось отправить'));break;
     case 'bridge-off':S.settings.widgetLink=false;save();render();toast('Виджет отвязан');break;
     case 'bridge-now':bridge(true).then(ok=>toast(ok?'Отправлено в виджет':'Не удалось отправить'));break;
@@ -904,6 +942,7 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',e=>{
   const t=e.target,f=t.dataset.f;if(!f)return;
+  if(f==='photo'){const file=t.files?.[0];t.value='';if(file)addPhoto(file);return}
   if(f==='flag'){ui.flags[t.value]=t.checked?1:0;$('#clist').innerHTML=chartsList();drawCharts()}
   if(f==='period'){ui.period=+t.value;$('#clist').innerHTML=chartsList();drawCharts()}
   if(f==='active'){S.active=t.value;save();render()}
@@ -924,7 +963,8 @@ const INFO={
  prog:'Держи вес, пока не выполнишь все подходы и повторы нужное число раз подряд. Потом — +шаг.',
  data:'Журнал хранится в браузере и синхронизируется с аккаунтом.',
  api:'Данные для виджетов и других программ. Обновляются сами.',
- demo:'Статистика за 20 недель для примера. Убери, чтобы начать свой журнал.'
+ photos:'Фото тела раз в неделю. Хранятся только на этом телефоне.',
+ demo:'Статистика за 20 недель дляпримера. Убери, чтобы начать свой журнал.'
 };
 let popFor=null;
 function hidePop(){$('#pop').classList.remove('show');popFor?.classList.remove('on');popFor=null}
@@ -933,7 +973,7 @@ function showPop(b){if(popFor===b){hidePop();return}hidePop();const p=$('#pop');
 addEventListener('scroll',hidePop,true);addEventListener('resize',hidePop);
 
 /* ---------- обновления ---------- */
-const APP_VERSION='2026.12.20-1',SITE='https://dan-plan.github.io/forma/',ONSITE=location.hostname==='dan-plan.github.io';
+const APP_VERSION='2026.12.20-2',SITE='https://dan-plan.github.io/forma/',ONSITE=location.hostname==='dan-plan.github.io';
 const newer=(a,b)=>String(a).localeCompare(String(b),'en',{numeric:true})>0;
 async function checkUpdate(){try{const r=await fetch(SITE+'version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).version;
   if(!newer(v,APP_VERSION))return;
@@ -986,6 +1026,7 @@ function tourShow(){
 /* ---------- старт ---------- */
 {const h=location.hash.slice(1);if(h)ui.view=h==='api'?'settings':h}
 render();
+loadPhotos();
 if(S.session)openSess();
 bridge();
 
