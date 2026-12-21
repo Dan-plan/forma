@@ -67,6 +67,13 @@ main{max-width:980px;margin:auto;padding:14px}
 </div></header>
 
 <main id="view"></main>
+<style>
+#sbar{position:fixed;left:10px;right:10px;bottom:calc(68px + env(safe-area-inset-bottom));z-index:6;display:none;align-items:center;gap:10px;background:var(--acc);color:var(--on);border:0;border-radius:var(--r);padding:10px 14px;min-height:48px;font-weight:700;text-shadow:none;max-width:640px;margin:0 auto}
+#sbar.show{display:flex}#sbar span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#sbar b{font-variant-numeric:tabular-nums}
+.mini{min-height:34px;padding:4px 10px;font-size:13px;color:var(--mut)}
+body:has(#sbar.show){padding-bottom:calc(140px + env(safe-area-inset-bottom))}
+</style>
+<button id="sbar" data-a="sess-open" aria-label="Вернуться к тренировке"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg><span>Тренировка идёт</span><b data-tick="sess">0:00</b><small>открыть</small></button>
 <nav id="nav"></nav>
 
 <style>
@@ -877,11 +884,13 @@ function beginSession(pid,d){
   S.session={start:Date.now(),plan:pid||null,day:d||null,cur:null,items:(pl?.days?.[d]||[]).map(it=>({...it,weight:prog(it.ex,it).cur,done:false}))};
   save();openSess();render();
 }
-function openSess(){$('#sess').classList.add('show');renderSess()}
+function openSess(){$('#sess').classList.add('show');renderSess();sbar()}
+function sbar(){const b=$('#sbar'),s=S.session,open=$('#sess').classList.contains('show');if(!s||open||TOUR){b.classList.remove('show');return}
+  const it=s.cur!=null?s.items[s.cur]:null;b.querySelector('span').textContent=it?exName(it.ex):'Тренировка идёт';b.classList.add('show')}
 function renderSess(){
   const s=S.session,el=$('#sess');if(!s){el.classList.remove('show');return}
   if(s.cur!=null){const it=s.items[s.cur];
-    el.innerHTML=`<div class="ovin"><div class="row sp"><button data-a="sess-back">${ic('back')} К списку</button><small class="mut">всего <span data-tick="sess">${fdur(Date.now()-s.start)}</span></small></div>
+    el.innerHTML=`<div class="ovin"><div class="row sp"><button data-a="sess-back">${ic('back')} К списку</button><button class="mini" data-a="sess-min" aria-label="Свернуть тренировку">${ic('down')} свернуть</button><small class="mut">всего <span data-tick="sess">${fdur(Date.now()-s.start)}</span></small></div>
     <p class="mut" style="text-align:center;margin:28px 0 0">выполняется</p><h2 style="text-align:center;margin:4px 0">${esc(exName(it.ex))}</h2>
     <p class="mut" style="text-align:center;margin:0">цель ${it.sets}×${it.reps}${it.weight?' · '+kg(it.weight)+' кг':''}</p>
     <div class="row" style="justify-content:center;margin-top:10px">${guideBtn(it.ex,'Гайд по технике')}</div>
@@ -891,7 +900,7 @@ function renderSess(){
     return}
   const done=s.items.filter(i=>i.done).length;
   const spl=S.plans.find(p=>p.id===s.plan);
-  el.innerHTML=`<div class="ovin"><div class="row sp"><small class="mut">${s.day!=null&&spl?esc(wname(spl,s.day)):'тренировка'}</small><small class="mut">${done}/${s.items.length}</small></div>
+  el.innerHTML=`<div class="ovin"><div class="row sp"><button class="mini" data-a="sess-min" aria-label="Свернуть тренировку">${ic('down')} свернуть</button><small class="mut">${s.day!=null&&spl?esc(wname(spl,s.day)):'тренировка'}</small><small class="mut">${done}/${s.items.length}</small></div>
   <div class="clock" data-tick="sess">${fdur(Date.now()-s.start)}</div><div class="restbox" hidden><span>отдых</span><b data-tick="rest">0:00</b><button data-a="rest-off">${ic('x')} стоп</button></div>
   ${s.items.map((it,i)=>`<div class="exline">`+(it.done?`<div class="exb done btn" style="border:1px dashed var(--edge);border-radius:4px;padding:8px 12px"><span>${esc(exName(it.ex))}<br><small>${it.sets}×${it.reps}${it.weight?' × '+kg(it.weight)+' кг':''} · ${fdur(it.end-it.start)}</small></span><span class="ck">${ic('check')}</span></div>`
     :`<button class="exb" data-a="ex-start" data-v="${i}"><span>Начать «${esc(exName(it.ex))}»<br><small class="mut">${it.sets}×${it.reps}${it.weight?' · '+kg(it.weight)+' кг':''}</small></span><span class="ck"></span></button>`)+guideBtn(it.ex)+(it.done?'':`<button class="gbtn xbtn" data-a="ex-rm" data-v="${i}" aria-label="Убрать «${esc(exName(it.ex))}» из тренировки">${ic('x')}</button>`)+`</div>`).join('')}
@@ -923,6 +932,7 @@ setInterval(()=>{
     if(k==='ex'&&s&&s.cur!=null)e.textContent=fdur(Date.now()-s.items[s.cur].start);
     if(k==='rest')e.textContent=rest?fdur(rest-Date.now()):'0:00'});
   document.querySelectorAll('.restbox').forEach(e=>e.hidden=!rest);
+  sbar();
   const pill=$('#restPill');
   if(rest){const left=rest-Date.now();if(left<=0){rest=null;pill.style.display='none';toast('Отдых закончился');try{navigator.vibrate?.([200,100,200])}catch(e){}}else{pill.style.display='block';pill.textContent=fdur(left)}}
   else pill.style.display='none';
@@ -950,6 +960,7 @@ document.addEventListener('click',e=>{
     case 'close':closeModal();break;
     case 'start':startWorkout();break;
     case 'sess-open':openSess();break;
+    case 'sess-min':$('#sess').classList.remove('show');sbar();render();break;
     case 'pickday':closeModal();if(v==='free')beginSession(null,null);else{const [pid,d]=v.split('|');beginSession(pid,+d)}break;
     case 'ex-start':s.cur=+v;s.items[s.cur].start=Date.now();save();renderSess();break;
     case 'sess-back':s.items[s.cur].start=null;s.cur=null;save();renderSess();break;
@@ -1077,7 +1088,7 @@ function showPop(b){if(popFor===b){hidePop();return}hidePop();const p=$('#pop');
 addEventListener('scroll',hidePop,true);addEventListener('resize',hidePop);
 
 /* ---------- обновления ---------- */
-const APP_VERSION='2026.12.21-1',SITE='https://dan-plan.github.io/forma/',ONSITE=location.hostname==='dan-plan.github.io';
+const APP_VERSION='2026.12.21-2',SITE='https://dan-plan.github.io/forma/',ONSITE=location.hostname==='dan-plan.github.io';
 const newer=(a,b)=>String(a).localeCompare(String(b),'en',{numeric:true})>0;
 async function checkUpdate(){try{const r=await fetch(SITE+'version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).version;
   if(!newer(v,APP_VERSION))return;
