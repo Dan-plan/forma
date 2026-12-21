@@ -118,6 +118,7 @@ main{max-width:980px;margin:auto;padding:14px}
 .phadd{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--edge);border-radius:20px;padding:4px 12px;min-height:34px;color:var(--mut);cursor:pointer}
 .phadd.due{border-color:var(--acc);color:var(--on);background:var(--acc)}
 .phempty{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.nextw{border-color:var(--acc)!important}.xbtn{padding:6px 10px}
 .exline{display:flex;gap:8px;align-items:stretch;margin-bottom:8px}.exline .exb{flex:1;margin:0}
 .gbtn{flex:none;min-height:40px;padding:6px 10px;font-size:13px;color:var(--mut);display:inline-flex;align-items:center;gap:6px}
 .exline .gbtn{min-height:52px}
@@ -237,7 +238,7 @@ const ic=(n,c='')=>`<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true">$
 
 const MUS={chest:'Грудные',delts_f:'Передние дельты',delts_r:'Задние дельты',biceps:'Бицепс',triceps:'Трицепс',forearms:'Предплечья',abs:'Пресс',obliques:'Косые',lats:'Широчайшие и верх спины',traps:'Трапеции',lowerback:'Поясница',glutes:'Ягодицы',abductors:'Отводящие бедра',adductors:'Приводящие бедра',quads:'Квадрицепс',hamstrings:'Бицепс бедра',calves:'Икры'};
 const GROUPS=[['chest','Грудь',['chest']],['back','Спина',['lats','traps','lowerback']],['shoulders','Плечи',['delts_f','delts_r']],['arms','Руки',['biceps','triceps','forearms']],['core','Кор',['abs','obliques']],['legs','Ноги',['quads','hamstrings','glutes','calves','abductors','adductors']]];
-const EX=[
+const BASE_EX=[
 ['bench','Жим штанги лёжа','chest triceps delts_f','штанга'],
 ['incline_db','Жим гантелей на наклонной','chest delts_f triceps','гантели'],
 ['chest_press','Жим от груди в тренажёре','chest triceps','тренажёр'],
@@ -312,9 +313,48 @@ const EX=[
 ['cable_crunch','Скручивания на блоке','abs','блок',1],
 ['russian','Русские скручивания','obliques abs','своё тело',1],
 ['side_plank','Боковая планка (сек)','obliques','своё тело',1],
-['ab_wheel','Ролик для пресса','abs','своё тело']
+['ab_wheel','Ролик для пресса','abs','своё тело'],
+['db_decline','Жим гантелей головой вниз','chest triceps','гантели'],
+['incline_machine','Жим на наклонной в тренажёре','chest delts_f triceps','тренажёр'],
+['cable_fly_low','Сведение в кроссовере снизу вверх','chest delts_f','блок',1],
+['landmine_press','Жим лэндмайн одной рукой','chest delts_f triceps','штанга'],
+['pendlay','Тяга Пендлея','lats traps lowerback','штанга'],
+['meadows','Тяга Медоуза','lats delts_r biceps','штанга'],
+['seal_row','Тяга гантелей лёжа на скамье','lats traps delts_r','гантели'],
+['inverted_row','Австралийские подтягивания','lats biceps delts_r','своё тело'],
+['rack_pull','Тяга с плинтов','lowerback traps glutes','штанга'],
+['single_pd','Тяга блока одной рукой','lats','блок',1],
+['hammer_pd','Тяга сверху в рычажном тренажёре','lats biceps','тренажёр'],
+['smith_ohp','Жим сидя в Смите','delts_f triceps','Смит'],
+['pike_pushup','Отжимания пайк','delts_f triceps','своё тело'],
+['cable_lat','Отведение руки на нижнем блоке','delts_f delts_r','блок',1],
+['machine_lat','Разведения в стороны в тренажёре','delts_f delts_r','тренажёр',1],
+['concentration','Концентрированные сгибания','biceps','гантели',1],
+['incline_curl','Сгибания гантелей на наклонной','biceps','гантели',1],
+['machine_curl','Сгибания рук в тренажёре','biceps','тренажёр',1],
+['rope_pd','Разгибания с канатом на блоке','triceps','блок',1],
+['bench_dips','Обратные отжимания от скамьи','triceps chest','своё тело'],
+['skull_db','Разгибания гантелей лёжа','triceps','гантели',1],
+['machine_dip','Разгибания в тренажёре для трицепса','triceps','тренажёр',1],
+['farmer','Прогулка фермера','forearms traps','гантели'],
+['front_squat','Фронтальные приседания','quads glutes abs','штанга'],
+['sumo_dl','Становая тяга сумо','glutes adductors hamstrings lowerback','штанга'],
+['walking_lunge','Выпады в ходьбе','quads glutes','гантели'],
+['pendulum','Маятниковые приседания','quads glutes','тренажёр'],
+['glute_bridge','Ягодичный мостик','glutes hamstrings','своё тело',1],
+['nordic','Скандинавские сгибания','hamstrings','своё тело',1],
+['smith_calf','Подъём на носки в Смите','calves','Смит',1],
+['kb_swing','Махи гирей','glutes hamstrings lowerback','гиря'],
+['kb_goblet','Гоблет-приседания с гирей','quads glutes','гиря'],
+['hanging_knee','Подъём коленей в висе','abs','турник',1],
+['dead_bug','Мёртвый жук','abs','своё тело',1],
+['pallof','Жим Паллофа','obliques abs','блок',1],
+['woodchop','Дровосек на блоке','obliques','блок',1],
+['bicycle','Велосипед','abs obliques','своё тело',1],
+['superman','Супермен','lowerback glutes','своё тело',1]
 ].map(([id,name,m,eq,iso])=>({id,name,m:m.split(' '),eq,iso:!!iso}));
-const EXM=Object.fromEntries(EX.map(e=>[e.id,e]));
+let EX=BASE_EX,EXM=Object.fromEntries(EX.map(e=>[e.id,e]));
+function rebuildEx(){EX=[...BASE_EX,...((typeof S!=='undefined'&&S&&S.custom)||[])];EXM=Object.fromEntries(EX.map(e=>[e.id,e]))}
 const exName=id=>EXM[id]?.name||id;
 const GUIDE={
 bench:['Ляг, глаза под грифом, лопатки сведи и прижми к скамье, стопы упри в пол.','Хват чуть шире плеч. Опусти гриф к низу груди, локти под углом ~45° к корпусу.','Выжми вверх, не отрывая таз и лопатки.','Отбивать гриф от груди и разводить локти в стороны.'],
@@ -389,6 +429,44 @@ seated_calf:['Сядь, валики на бёдрах над коленями, 
 cable_crunch:['Встань на колени у верхнего блока, канат у головы.','Скручивайся вниз, сгибая корпус.','Возвращайся медленно.','Тянуть руками вместо пресса.'],
 russian:['Сядь, корпус отклонён назад, ноги приподняты.','Поворачивай корпус влево-вправо.','Держи пресс напряжённым.','Двигать только руками.'],
 side_plank:['Упор на предплечье, тело боком, стопы вместе.','Подними таз до прямой линии.','Держи, не проваливаясь.','Провисший таз.'],
+db_decline:['Ляг на скамью головой вниз, ноги зафиксированы, гантели у груди.','Выжми гантели вверх над грудью.','Опускай медленно к низу груди.','Резко бросать гантели вниз.'],
+incline_machine:['Сиденье так, чтобы рукояти были у верха груди.','Выжми вверх-вперёд, спина прижата.','Возвращай медленно.','Отрывать лопатки от спинки.'],
+cable_fly_low:['Блоки внизу, шаг вперёд, руки чуть согнуты.','Сведи рукояти снизу вверх к уровню груди.','Разводи медленно вниз.','Сгибать руки и тянуть бицепсом.'],
+landmine_press:['Конец штанги в углу, держи другой конец у плеча.','Выжми вперёд-вверх одной рукой.','Опускай к плечу под контролем.','Прогибаться в пояснице.'],
+pendlay:['Наклон почти параллельно полу, гриф на полу.','Рывком тяни гриф к низу груди.','Опусти гриф на пол и замри.','Подниматься корпусом во время тяги.'],
+meadows:['Встань боком к концу штанги в углу, наклонись.','Тяни конец штанги одной рукой к поясу.','Опускай до растяжения широчайшей.','Скручивать корпус.'],
+seal_row:['Ляг грудью на высокую скамью, гантели внизу.','Тяни гантели к поясу, сводя лопатки.','Опускай до прямых рук.','Отрывать грудь от скамьи.'],
+inverted_row:['Ляг под низкой перекладиной, тело прямое.','Подтяни грудь к перекладине, сводя лопатки.','Опустись до прямых рук.','Провисать в тазу.'],
+rack_pull:['Гриф на упорах чуть ниже колен.','Выпрямись, толкая пол ногами, спина ровная.','Опусти гриф на упоры под контролем.','Округлять спину и откидываться назад вверху.'],
+single_pd:['Возьми рукоять одной рукой у верхнего блока.','Тяни локоть вниз к боку.','Возвращай медленно до прямой руки.','Скручивать корпус.'],
+hammer_pd:['Сядь, бёдра под валиками, рукояти вверху.','Тяни рукояти вниз к груди.','Возвращай медленно.','Тянуть рывком.'],
+smith_ohp:['Сядь под грифом Смита, гриф на уровне подбородка.','Выжми гриф вверх.','Опускай к уровню подбородка.','Прогибаться в пояснице.'],
+pike_pushup:['Встань в упор, таз высоко — тело буквой «Λ».','Опусти голову к полу между ладонями.','Выжми себя вверх.','Опускать таз и превращать в обычные отжимания.'],
+cable_lat:['Встань боком к нижнему блоку, рукоять в дальней руке.','Отведи руку в сторону до уровня плеча.','Опускай медленно.','Помогать корпусом.'],
+machine_lat:['Сядь, плечи на оси тренажёра, упоры у локтей.','Разведи руки в стороны до уровня плеч.','Опускай медленно.','Поднимать плечи к ушам.'],
+concentration:['Сядь, локоть упирается во внутреннюю часть бедра.','Согни руку, поднимая гантель к плечу.','Опускай медленно.','Двигать плечом.'],
+incline_curl:['Ляг на скамью под 45°, руки свисают.','Согни руки, не выводя локти вперёд.','Опускай до прямых рук.','Отрывать спину от скамьи.'],
+machine_curl:['Сядь, плечи на подушке, локти на оси.','Согни руки до упора.','Опускай медленно.','Бросать вес вниз.'],
+rope_pd:['Канат на верхнем блоке, локти прижаты.','Разогни руки вниз, разводя концы каната.','Возвращай медленно.','Отводить локти от корпуса.'],
+bench_dips:['Упрись ладонями в скамью сзади, ноги вперёд.','Опустись, сгибая локти до 90°.','Выжми себя вверх.','Опускаться слишком глубоко.'],
+skull_db:['Лёжа, гантели над грудью нейтральным хватом.','Согни руки, опуская гантели к ушам.','Разогни вверх.','Разводить локти.'],
+machine_dip:['Сядь, рукояти по бокам, локти назад.','Разогни руки вниз.','Возвращай медленно.','Наклоняться вперёд и давить грудью.'],
+farmer:['Возьми тяжёлые гантели, встань ровно.','Иди короткими шагами, плечи назад.','Держи заданную дистанцию или время.','Сутулиться и наклоняться вбок.'],
+front_squat:['Гриф на передних дельтах, локти высоко.','Садись вниз, корпус вертикальный.','Встань, толкая пятками.','Опускать локти — гриф скатывается.'],
+sumo_dl:['Широкая стойка, носки врозь, хват между ног.','Встань, разводя колени наружу, спина ровная.','Опусти гриф тем же путём.','Сводить колени внутрь.'],
+walking_lunge:['С гантелями шагни вперёд.','Опусти заднее колено почти до пола.','Шагни следующей ногой вперёд.','Короткий шаг и наклон корпуса.'],
+pendulum:['Встань в тренажёр, плечи под упорами.','Опустись глубоко, колени вперёд.','Встань, толкая всей стопой.','Отрывать пятки.'],
+glute_bridge:['Лёжа, колени согнуты, стопы у таза.','Подними таз, сжимая ягодицы.','Опусти медленно.','Прогибаться в пояснице.'],
+nordic:['Встань на колени, пятки зафиксированы.','Медленно наклоняйся вперёд, тело прямое.','Подстрахуйся руками внизу и вернись.','Сгибаться в тазу.'],
+smith_calf:['Встань под гриф Смита, носки на подставке.','Поднимись на носки.','Опусти пятки ниже подставки.','Неполная амплитуда.'],
+kb_swing:['Гиря между ног, наклон за счёт таза.','Взрывом таза качни гирю до уровня груди.','Пусть гиря вернётся между ног.','Поднимать гирю руками и приседать.'],
+kb_goblet:['Держи гирю у груди за рожки.','Садись глубоко, спина прямая.','Встань, толкая пятками.','Округлять спину.'],
+hanging_knee:['Повисни на турнике.','Подтяни колени к груди.','Опускай медленно, без раскачки.','Раскачиваться.'],
+dead_bug:['Лёжа на спине, руки и ноги подняты, поясница прижата.','Опусти противоположные руку и ногу.','Верни и смени сторону.','Отрывать поясницу от пола.'],
+pallof:['Встань боком к блоку, рукоять у груди.','Выжми рукоять вперёд и удержи, не давая повернуть корпус.','Верни к груди.','Поворачиваться за тросом.'],
+woodchop:['Встань боком к верхнему блоку.','Тяни рукоять по диагонали вниз, поворачивая корпус.','Вернись под контролем.','Тянуть только руками.'],
+bicycle:['Лёжа, руки у головы, ноги подняты.','Тяни локоть к противоположному колену, вторую ногу выпрями.','Меняй стороны.','Тянуть шею руками.'],
+superman:['Ляг на живот, руки вперёд.','Подними руки и ноги, задержись.','Опусти медленно.','Запрокидывать голову.'],
 hip_abd:['Сядь в тренажёр, упоры с внешней стороны колен, спина прижата.','Разведи ноги в стороны.','Своди медленно, не бросая вес.','Раскачиваться корпусом.'],
 hip_add:['Сядь в тренажёр, упоры с внутренней стороны колен.','Сведи ноги вместе.','Разводи медленно до лёгкого растяжения.','Слишком широкое разведение с большим весом.'],
 ab_wheel:['Встань на колени, ролик под плечами.','Катись вперёд, держа пресс напряжённым.','Вернись, не прогибая поясницу.','Прогиб в пояснице и слишком далёкий выкат.']
@@ -467,7 +545,7 @@ function save(){if(TOUR)return;S.updated=Date.now();try{localStorage.setItem(KEY
 /* мост для виджета: сводка уходит в ntfy, виджет её забирает */
 const STORE='https://api.restful-api.dev/objects/ff808181a2289a8e01a280a804326d06';
 function bridgeData(){const days=[...new Set(S.workouts.map(w=>dkey(new Date(w.start))))].sort().slice(-80),last=S.workouts.length?S.workouts.reduce((a,b)=>a.start>b.start?a:b):null;
-  return{v:1,days,planned:planDays(activePlan()),last:last?{date:dkey(new Date(last.start)),min:Math.round((last.end-last.start)/60000)}:null}}
+  return{v:1,days,planned:[],last:last?{date:dkey(new Date(last.start)),min:Math.round((last.end-last.start)/60000)}:null}}
 const setBridge=t=>{try{localStorage.setItem('forma.bridge.status',JSON.stringify({t,at:Date.now()}))}catch(e){}const el=document.getElementById('bstat');if(el)el.textContent=bridgeText()};
 function bridgeText(){if(S.demo)return'Виджет: не получает данные, пока включён пример';if(!S.settings.widgetLink)return'Виджет: не связан с этим устройством';let s=null;try{s=JSON.parse(localStorage.getItem('forma.bridge.status'))}catch(e){}
   if(!s)return'Виджет: данные ещё не отправлялись';const d=new Date(s.at),hm=pad(d.getHours())+':'+pad(d.getMinutes());return s.t==='ok'?'Виджет: данные отправлены в '+hm:'Виджет: не удалось отправить ('+hm+'), нет связи с хранилищем'}
@@ -478,7 +556,12 @@ async function bridge(force){if(TOUR||S.demo||!S.settings.widgetLink)return fals
 async function push(){if(!db||!uid)return;try{await db.doc(`data/users/${uid}/state`).set({json:JSON.stringify(S),updated:S.updated})}catch(e){}}
 
 const activePlan=()=>S.plans.find(p=>p.id===S.active)||null;
-const planDays=p=>Object.keys(p?.days||{}).map(Number).filter(d=>p.days[d].length).sort();
+const planDays=p=>Object.keys(p?.days||{}).map(Number).filter(d=>p.days[d].length).sort((a,b)=>a-b);
+/* план = список тренировок без привязки к дням недели */
+const wkeys=p=>Object.keys(p?.days||{}).map(Number).sort((a,b)=>a-b);
+const wname=(p,k)=>p?.names?.[k]||('Тренировка '+'ABCDEFGHIJ'[Math.max(0,wkeys(p).indexOf(+k))]);
+function nextKey(p){const ks=planDays(p);if(!ks.length)return null;const last=[...S.workouts].filter(w=>w.plan===p.id&&w.day!=null).sort((a,b)=>b.start-a.start)[0];
+  const i=last?ks.indexOf(+last.day):-1;return ks[(i+1)%ks.length]}
 
 /* ---------- расчёты ---------- */
 function hist(ex){const r=[];for(const w of S.workouts)for(const i of w.items)if(i.ex===ex)r.push({...i,t:i.start||w.start});return r.sort((a,b)=>a.t-b.t)}
@@ -493,7 +576,7 @@ function streak(){
   const done=new Set(S.workouts.map(w=>dkey(new Date(w.start))));
   if(!S.workouts.length)return 0;
   const first=Math.min(...S.workouts.map(w=>w.start));
-  const planned=new Set(planDays(activePlan()));
+  const planned=new Set();
   let n=0,gap=0;const d=new Date();d.setHours(12,0,0,0);
   for(let i=0;i<1500&&d.getTime()>first-864e5;i++){
     if(done.has(dkey(d))){n++;gap=0}
@@ -521,8 +604,8 @@ function summary(){
   const last=S.workouts.length?S.workouts.reduce((a,b)=>a.start>b.start?a:b):null;
   const wk=Date.now()-7*864e5,week=S.workouts.filter(w=>w.start>=wk);
   return{app:'forma',version:1,streak:n,flame:flameLvl(n),
-    plan:p?{id:p.id,name:p.name,days:planDays(p).map(d=>DAYS[d])}:null,
-    today:{weekday:DAYS[wd],planned:(p?.days?.[wd]||[]).map(i=>exName(i.ex)),done:todayW.length>0,active:!!S.session},
+    plan:p?{id:p.id,name:p.name,workouts:planDays(p).map(k=>wname(p,k))}:null,
+    today:{weekday:DAYS[wd],next:p&&nextKey(p)!=null?wname(p,nextKey(p)):null,planned:(p&&nextKey(p)!=null?p.days[nextKey(p)]:[]).map(i=>exName(i.ex)),done:todayW.length>0,active:!!S.session},
     last:last?{date:dkey(new Date(last.start)),minutes:Math.round((last.end-last.start)/60000),exercises:last.items.length,volume_kg:Math.round(last.items.reduce((a,i)=>a+vol(i),0))}:null,
     week:{workouts:week.length,volume_kg:Math.round(week.reduce((a,w)=>a+w.items.reduce((b,i)=>b+vol(i),0),0))},
     muscles:groupScores(),updated:new Date(S.updated||Date.now()).toISOString()};
@@ -585,14 +668,14 @@ function phGallery(){modal(head('Все фото')+(PH.length?`<div class="phgri
 
 function vOverview(){
   const n=streak(),l=flameLvl(n),p=activePlan(),wd=wday(new Date());
-  const todayList=p?.days?.[wd]||[];
+  const nk=p?nextKey(p):null,todayList=nk!=null?p.days[nk]:[];
   const demoNote=TOUR?`<small class="mut" style="display:block;margin:0 0 10px">Тур: пример данных, твой журнал не меняется</small>`
     :S.demo?`<div class="demo"><small>Пример данных <button class="inf" data-a="info" data-v="demo" aria-label="Что это">i</button></small><button data-a="demo-ask">Убрать пример</button></div>`:'';
   const hero=`<section class="card">${demoNote}<button class="help" data-a="tour" title="Как это работает" aria-label="Как это работает">?</button><div class="hero"><div class="flame l${l}">${flameSVG(l)}</div><div>
     <div class="big">${n}</div><div>${plural(n,'тренировка','тренировки','тренировок')} подряд · <span class="${l?'acc':'mut'}">${flameTxt[l]}</span> <button class="inf" data-a="info" data-v="streak" aria-label="Что это">i</button></div>
     </div></div>
     ${S.session?`<button class="start" data-a="sess-open">${ic('play')} Продолжить тренировку</button>`:`<button class="start" data-a="start">${ic('play')} Начать тренировку</button>`}
-    <small class="mut" style="display:block;margin-top:6px;text-align:center">${todayList.length?`Сегодня по плану: ${todayList.length} ${plural(todayList.length,'упражнение','упражнения','упражнений')}`:'На сегодня плана нет — выберешь при старте'}</small></section>`;
+    <small class="mut" style="display:block;margin-top:6px;text-align:center">${todayList.length?`Следующая: ${esc(wname(p,nk))} · ${todayList.length} упр.`:'Плана нет — можно начать свободную тренировку'}</small></section>`;
   return (TOUR?'':photoCard())+hero+`<div class="g2">${heatCard()}${radarCard()}</div><div style="height:12px"></div>${planCard()}`;
 }
 function heatCard(){
@@ -632,8 +715,8 @@ function planCard(){
   if(ui.sort==='az'){
     const m=new Map();for(const d of planDays(p))for(const it of p.days[d])if(!m.has(it.ex))m.set(it.ex,it);
     body=[...m.values()].sort((a,b)=>exName(a.ex).localeCompare(exName(b.ex),'ru')).map(planRow).join('');
-  }else for(const d of planDays(p))body+=`<li class="dh">${DAYF[d]}</li>`+p.days[d].map(planRow).join('');
-  return `<section class="card"><h2 class="ttl"><span>план: ${esc(p.name)}</span><button class="inf" data-a="info" data-v="plan" aria-label="Что это">i</button><span class="seg"><button class="${ui.sort==='day'?'on':''}" data-a="sort" data-v="day">по дням</button><button class="${ui.sort==='az'?'on':''}" data-a="sort" data-v="az">а–я</button></span></h2>
+  }else for(const d of planDays(p))body+=`<li class="dh">${esc(wname(p,d))}</li>`+p.days[d].map(planRow).join('');
+  return `<section class="card"><h2 class="ttl"><span>план: ${esc(p.name)}</span><button class="inf" data-a="info" data-v="plan" aria-label="Что это">i</button><span class="seg"><button class="${ui.sort==='day'?'on':''}" data-a="sort" data-v="day">по тренировкам</button><button class="${ui.sort==='az'?'on':''}" data-a="sort" data-v="az">а–я</button></span></h2>
   ${body?`<ul class="pl">${body}</ul>`:'<p class="mut">В плане нет упражнений.</p>'}</section>`;
 }
 
@@ -644,7 +727,7 @@ function bodySVG(side,on){
   return `<svg viewBox="0 0 100 200" role="img" aria-label="${side==='anterior'?'Мышцы спереди':'Мышцы сзади'}">`+BODY[side].map(([m,p])=>m==='_'?`<polygon class="sk" points="${p}"/>`:`<polygon class="mus${on.includes(m)?' on':''}" data-a="mus" data-v="${m}" points="${p}"><title>${MUS[m]}</title></polygon>`).join('')+'</svg>';
 }
 function selMuscles(){if(!ui.sel)return[];const g=GROUPS.find(g=>g[0]===ui.sel);return g?g[2]:[ui.sel]}
-function exRow(e){return `<div class="exr"><div><div>${esc(e.name)}</div><div class="tags">${e.m.map(m=>MUS[m]).join(' · ')} · [${e.eq}]</div></div><span class="row" style="flex-wrap:nowrap">${guideBtn(e.id)}<button data-a="addplan" data-v="${e.id}" aria-label="Добавить в план">${ic('plus')} в план</button></span></div>`}
+function exRow(e){return `<div class="exr"><div><div>${esc(e.name)}${e.custom?' <small class="acc">своё</small>':''}</div><div class="tags">${e.m.map(m=>MUS[m]).join(' · ')} · [${e.eq}]</div></div><span class="row" style="flex-wrap:nowrap">${e.custom?`<button class="gbtn" data-a="cx-del" data-v="${e.id}" aria-label="Удалить своё упражнение">${ic('x')}</button>`:guideBtn(e.id)}<button data-a="addplan" data-v="${e.id}" aria-label="Добавить в план">${ic('plus')} в план</button></span></div>`}
 /* ---- гайды по технике ---- */
 function guideBtn(id,text='Гайд'){return `<button class="gbtn" data-a="guide" data-v="${id}" aria-label="Гайд: ${esc(exName(id))}">${ic('book')} ${text}</button>`}
 const videoUrl=id=>'https://www.youtube.com/results?search_query='+encodeURIComponent('техника выполнения '+exName(id).replace(/\s*\(.*\)/,''));
@@ -663,7 +746,7 @@ function vMuscles(){
   <section class="card"><div class="bodies"><figure>${bodySVG('anterior',on)}<figcaption>спереди</figcaption></figure><figure>${bodySVG('posterior',on)}<figcaption>сзади</figcaption></figure></div>
   <div class="mhint mut" id="mhint">${ui.sel?'<span class="acc">'+esc(title)+'</span>':''}</div>
   <div class="row" style="margin-top:12px">${GROUPS.map(g=>`<button class="chip${ui.sel===g[0]?' on':''}" data-a="grp" data-v="${g[0]}">${g[1]}</button>`).join('')}${ui.sel?`<button class="chip" data-a="grp" data-v="">${ic('x')} сброс</button>`:''}</div></section>
-  <section class="card"><h2 class="ttl">${esc(title)}<small class="mut">${list.length}</small></h2>
+  <section class="card"><h2 class="ttl">${esc(title)}<small class="mut">${list.length}</small></h2><button data-a="cx-new" style="margin-bottom:10px">${ic('plus')} Своё упражнение</button>
   <div class="row" style="margin-bottom:6px">${['',...EQS].map(q=>`<button class="chip${(ui.eq||'')===q?' on':''}" data-a="eq" data-v="${q}">${q||'всё'}</button>`).join('')}</div>${list.map(exRow).join('')||'<p class="mut">Нет упражнений с этим оборудованием</p>'}</section>`;
 }
 
@@ -671,17 +754,20 @@ function vMuscles(){
 function vPlans(){
   if(ui.edit){const p=S.plans.find(x=>x.id===ui.edit);if(p)return planEditor(p);ui.edit=null}
   const rows=S.plans.map(p=>`<div class="exr"><label class="row" style="cursor:pointer"><input type="radio" name="act" data-f="active" value="${p.id}" ${p.id===S.active?'checked':''} style="min-height:0;width:18px;height:18px;accent-color:var(--acc)">
-    <span><span>${esc(p.name)}</span>${p.id===S.active?' <small class="acc">активный</small>':''}<br><small class="mut">${planDays(p).map(d=>DAYS[d]).join(' · ')||'пусто'}</small></span></label>
+    <span><span>${esc(p.name)}</span>${p.id===S.active?' <small class="acc">активный</small>':''}<br><small class="mut">${planDays(p).length?planDays(p).length+' '+plural(planDays(p).length,'тренировка','тренировки','тренировок'):'пусто'}</small></span></label>
     <span class="row"><button data-a="plan-edit" data-v="${p.id}" aria-label="Изменить">${ic('edit')}</button><button data-a="plan-del" data-v="${p.id}" aria-label="Удалить">${ic('x')}</button></span></div>`).join('');
   return `<h1 style="font-size:20px;margin:0 0 12px">Планы тренировок</h1><section class="card"><h2 class="ttl">мои планы<button class="inf" data-a="info" data-v="plans" aria-label="Что это">i</button></h2>${rows||'<p class="mut">Пока ни одного плана.</p>'}
   <button style="margin-top:10px" data-a="plan-new">${ic('plus')} Новый план</button></section>`;
 }
 function planEditor(p){
+  if(!wkeys(p).length){p.days[1]=[];}
+  if(!wkeys(p).includes(ui.day))ui.day=wkeys(p)[0];
   const items=p.days[ui.day]||[];
   return `<button data-a="plan-back" style="margin-bottom:12px">${ic('back')} Планы</button>
-  <section class="card"><div class="fld"><label class="mut" for="pname"><small>Название</small></label><input id="pname" data-f="pname" value="${esc(p.name)}"></div>
-  <div class="days">${[1,2,3,4,5,6,7].map(d=>`<button class="${d===ui.day?'on':''}${p.days[d]?.length?' has':''}" data-a="pday" data-v="${d}">${DAYS[d]}</button>`).join('')}</div>
-  <h2 class="ttl">${DAYF[ui.day]}<small class="mut">${items.length?'':'день отдыха'}</small></h2>
+  <section class="card"><div class="fld"><label class="mut" for="pname"><small>Название плана</small></label><input id="pname" data-f="pname" value="${esc(p.name)}"></div>
+  <div class="days">${wkeys(p).map(d=>`<button class="${d===ui.day?'on':''}${p.days[d]?.length?' has':''}" data-a="pday" data-v="${d}">${esc(wname(p,d))}</button>`).join('')}<button data-a="w-add" aria-label="Добавить тренировку">${ic('plus')}</button></div>
+  <div class="row" style="flex-wrap:nowrap;margin:4px 0 8px"><input data-f="wname" value="${esc(wname(p,ui.day))}" aria-label="Название тренировки" style="flex:1">${wkeys(p).length>1?`<button data-a="w-del" aria-label="Удалить тренировку">${ic('x')}</button>`:''}</div>
+  ${items.length?'':'<p class="mut"><small>Добавь упражнения в эту тренировку</small></p>'}
   ${items.length?`<div class="pit mut"><small>упражнение</small><small>подх.</small><small>повт.</small><small>кг</small><span></span></div>`:''}
   ${items.map((it,i)=>`<div class="pit"><span>${esc(exName(it.ex))}</span><input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" min="1" data-f="pit" data-i="${i}" data-k="sets" value="${it.sets}" aria-label="Подходы"><input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" min="1" data-f="pit" data-i="${i}" data-k="reps" value="${it.reps}" aria-label="Повторения"><input type="text" inputmode="decimal" autocomplete="off" step="0.25" min="0" data-f="pit" data-i="${i}" data-k="weight" value="${it.weight}" aria-label="Вес"><button data-a="prm" data-v="${i}" aria-label="Убрать">${ic('x')}</button></div>`).join('')}
   <button style="margin-top:10px" data-a="picker" data-v="plan">${ic('plus')} Добавить упражнение</button></section>`;
@@ -781,12 +867,10 @@ frame.postMessage({type:'forma:get', what:'summary', id:1}, '*')
 /* ---- сессия ---- */
 function startWorkout(){
   if(S.session){openSess();return}
-  const p=activePlan(),wd=wday(new Date()),list=p?.days?.[wd];
-  if(list?.length){beginSession(p.id,wd);return}
   let opts='';
-  for(const pl of [...S.plans].sort((a,b)=>(b.id===S.active)-(a.id===S.active)))for(const d of planDays(pl))
-    opts+=`<button data-a="pickday" data-v="${pl.id}|${d}"><span>${esc(pl.name)} · ${DAYF[d]}</span><small class="mut">${pl.days[d].length} упр.</small></button>`;
-  modal(head(`На ${DAYF[wd].toLowerCase()} плана нет`)+`<p class="mut" style="margin-top:0"><small>Выбери, по какому дню заниматься сегодня</small></p><div class="lst">${opts}<button data-a="pickday" data-v="free"><span>Свободная тренировка</span><small class="mut">сам добавишь</small></button></div>`);
+  for(const pl of [...S.plans].sort((a,b)=>(b.id===S.active)-(a.id===S.active))){const nk=nextKey(pl);for(const d of planDays(pl))
+    opts+=`<button data-a="pickday" data-v="${pl.id}|${d}"${pl.id===S.active&&d===nk?' class="nextw"':''}><span>${esc(wname(pl,d))}${S.plans.length>1?` <small class="mut">· ${esc(pl.name)}</small>`:''}</span><small class="${pl.id===S.active&&d===nk?'acc':'mut'}">${pl.id===S.active&&d===nk?'следующая · ':''}${pl.days[d].length} упр.</small></button>`}
+  modal(head('Какую тренировку делаем?')+`<div class="lst">${opts}<button data-a="pickday" data-v="free"><span>Свободная тренировка</span><small class="mut">сам добавишь</small></button></div>`);
 }
 function beginSession(pid,d){
   const pl=S.plans.find(p=>p.id===pid);
@@ -806,10 +890,11 @@ function renderSess(){
     <div class="foot"><div><button data-a="sess-back">Отмена</button><button class="pri" data-a="ex-done">${ic('check')} Закончить упражнение</button></div></div>`;
     return}
   const done=s.items.filter(i=>i.done).length;
-  el.innerHTML=`<div class="ovin"><div class="row sp"><small class="mut">тренировка${s.day?' · '+DAYF[s.day]:''}</small><small class="mut">${done}/${s.items.length}</small></div>
+  const spl=S.plans.find(p=>p.id===s.plan);
+  el.innerHTML=`<div class="ovin"><div class="row sp"><small class="mut">${s.day!=null&&spl?esc(wname(spl,s.day)):'тренировка'}</small><small class="mut">${done}/${s.items.length}</small></div>
   <div class="clock" data-tick="sess">${fdur(Date.now()-s.start)}</div><div class="restbox" hidden><span>отдых</span><b data-tick="rest">0:00</b><button data-a="rest-off">${ic('x')} стоп</button></div>
   ${s.items.map((it,i)=>`<div class="exline">`+(it.done?`<div class="exb done btn" style="border:1px dashed var(--edge);border-radius:4px;padding:8px 12px"><span>${esc(exName(it.ex))}<br><small>${it.sets}×${it.reps}${it.weight?' × '+kg(it.weight)+' кг':''} · ${fdur(it.end-it.start)}</small></span><span class="ck">${ic('check')}</span></div>`
-    :`<button class="exb" data-a="ex-start" data-v="${i}"><span>Начать «${esc(exName(it.ex))}»<br><small class="mut">${it.sets}×${it.reps}${it.weight?' · '+kg(it.weight)+' кг':''}</small></span><span class="ck"></span></button>`)+guideBtn(it.ex)+`</div>`).join('')}
+    :`<button class="exb" data-a="ex-start" data-v="${i}"><span>Начать «${esc(exName(it.ex))}»<br><small class="mut">${it.sets}×${it.reps}${it.weight?' · '+kg(it.weight)+' кг':''}</small></span><span class="ck"></span></button>`)+guideBtn(it.ex)+(it.done?'':`<button class="gbtn xbtn" data-a="ex-rm" data-v="${i}" aria-label="Убрать «${esc(exName(it.ex))}» из тренировки">${ic('x')}</button>`)+`</div>`).join('')}
   <button data-a="picker" data-v="sess" style="width:100%">${ic('plus')} Добавить упражнение</button></div>
   <div class="foot"><div><button data-a="sess-cancel">Отменить</button><button class="pri" data-a="sess-end">Закончить тренировку</button></div></div>`;
 }
@@ -844,7 +929,7 @@ setInterval(()=>{
 },500);
 
 /* ---------- рендер ---------- */
-function render(){hidePop();
+function render(){hidePop();rebuildEx();
   if(!VIEWS.some(v=>v[0]===ui.view)&&ui.view!=='settings')ui.view='overview';
   $('#nav').innerHTML=VIEWS.map(([k,t,i])=>`<button class="${ui.view===k?'on':''}" data-a="go" data-v="${k}">${ic(i)}<span>${t}</span></button>`).join('');
   const v={overview:vOverview,muscles:vMuscles,plans:vPlans,charts:vCharts,history:vHistory,settings:vSettings}[ui.view];
@@ -906,8 +991,19 @@ document.addEventListener('click',e=>{
     case 'addplan':{if(!S.plans.length){S.plans.push({id:'p'+Date.now(),name:'Мой план',days:{}});S.active=S.plans[0].id}
       ui.addEx=v;ui.addPlan=S.active||S.plans[0].id;addPlanModal();break}
     case 'ap-plan':ui.addPlan=v;addPlanModal();break;
-    case 'ap-day':{const p=S.plans.find(p=>p.id===ui.addPlan),d=+v;(p.days[d]=p.days[d]||[]).push({ex:ui.addEx,sets:3,reps:10,weight:hist(ui.addEx)?.slice(-1)[0]?.weight||0});save();closeModal();toast(`${exName(ui.addEx)} → ${p.name}, ${DAYS[d]}`);break}
-    case 'plan-new':{const p={id:'p'+Date.now(),name:'Новый план',days:{}};S.plans.push(p);if(!activePlan())S.active=p.id;ui.edit=p.id;ui.day=1;save();ui.view='plans';history.replaceState(null,'','#plans');render();break}
+    case 'ap-day':{const p=S.plans.find(p=>p.id===ui.addPlan);let d=+v;if(v==='new'){d=Math.max(0,...wkeys(p))+1;p.days[d]=[]}(p.days[d]=p.days[d]||[]).push({ex:ui.addEx,sets:3,reps:10,weight:hist(ui.addEx)?.slice(-1)[0]?.weight||0});save();closeModal();toast(`${exName(ui.addEx)} → ${wname(p,d)}`);break}
+    case 'ex-rm':{const it=s.items[+v];modal(head('Убрать упражнение?')+`<p class="mut">«${esc(exName(it.ex))}» уберётся из сегодняшней тренировки. План не изменится.</p><div class="row"><button data-a="close">Оставить</button><button class="pri" data-a="ex-rm-yes" data-v="${v}">Убрать</button></div>`);break}
+    case 'ex-rm-yes':s.items.splice(+v,1);save();closeModal();renderSess();break;
+    case 'w-add':{const p=S.plans.find(p=>p.id===ui.edit),k=Math.max(0,...wkeys(p))+1;p.days[k]=[];ui.day=k;save();render();break}
+    case 'w-del':{const p=S.plans.find(p=>p.id===ui.edit);modal(head('Удалить тренировку?')+`<p class="mut">«${esc(wname(p,ui.day))}» и её упражнения удалятся из плана. Журнал останется.</p><div class="row"><button data-a="close">Отмена</button><button class="pri" data-a="w-del-yes">Удалить</button></div>`);break}
+    case 'w-del-yes':{const p=S.plans.find(p=>p.id===ui.edit);delete p.days[ui.day];if(p.names)delete p.names[ui.day];ui.day=wkeys(p)[0];save();closeModal();render();break}
+    case 'cx-new':ui.cx={m:[]};cxModal();break;
+    case 'cx-m':{ui.cx.m=ui.cx.m.includes(v)?ui.cx.m.filter(x=>x!==v):[...ui.cx.m,v];cxModal();break}
+    case 'cx-save':{const name=($('#cxn').value||'').trim();if(!name){toast('Введи название');break}if(!ui.cx.m.length){toast('Выбери хотя бы одну мышцу');break}
+      const e={id:'c'+Date.now(),name,m:ui.cx.m,eq:$('#cxe').value,iso:ui.cx.m.length===1,custom:true};S.custom=[...(S.custom||[]),e];rebuildEx();save();closeModal();render();toast('Упражнение добавлено');break}
+    case 'cx-del':modal(head('Удалить своё упражнение?')+`<p class="mut">«${esc(exName(v))}» пропадёт из каталога. Записи в журнале останутся.</p><div class="row"><button data-a="close">Отмена</button><button class="pri" data-a="cx-del-yes" data-v="${v}">Удалить</button></div>`);break;
+    case 'cx-del-yes':S.custom=(S.custom||[]).filter(e=>e.id!==v);rebuildEx();save();closeModal();render();break;
+    case 'plan-new':{const p={id:'p'+Date.now(),name:'Новый план',days:{1:[]}};S.plans.push(p);if(!activePlan())S.active=p.id;ui.edit=p.id;ui.day=1;save();ui.view='plans';history.replaceState(null,'','#plans');render();break}
     case 'plan-edit':ui.edit=v;ui.day=planDays(S.plans.find(p=>p.id===v))[0]||1;render();scrollTo(0,0);break;
     case 'plan-back':ui.edit=null;render();break;
     case 'plan-del':modal(head('Удалить план?')+`<p class="mut">«${esc(S.plans.find(p=>p.id===v)?.name)}» будет удалён. Журнал тренировок останется.</p><div class="row"><button data-a="close">Отмена</button><button class="pri" data-a="plan-del-yes" data-v="${v}">Удалить</button></div>`);break;
@@ -931,17 +1027,25 @@ document.addEventListener('click',e=>{
 function addPlanModal(){
   modal(head('Добавить в план')+`<p style="margin-top:0">${esc(exName(ui.addEx))}</p>
   <div class="row">${S.plans.map(p=>`<button class="chip${p.id===ui.addPlan?' on':''}" data-a="ap-plan" data-v="${p.id}">${esc(p.name)}</button>`).join('')}</div>
-  <p class="mut"><small>В какой день?</small></p><div class="days">${[1,2,3,4,5,6,7].map(d=>`<button data-a="ap-day" data-v="${d}">${DAYS[d]}</button>`).join('')}</div>`);
+  <p class="mut"><small>В какую тренировку?</small></p><div class="days">${(()=>{const p=S.plans.find(p=>p.id===ui.addPlan);return wkeys(p).map(d=>`<button data-a="ap-day" data-v="${d}">${esc(wname(p,d))}</button>`).join('')})()}<button data-a="ap-day" data-v="new">${ic('plus')} новая</button></div>`);
 }
+function cxModal(){ui.cx=ui.cx||{m:[]};const eqs=[...new Set(EX.map(e=>e.eq))];
+  modal(head('Своё упражнение')+`<div class="fld"><label class="mut" for="cxn"><small>Название</small></label><input id="cxn" value="${esc(ui.cx.name||'')}" data-f="cxn" placeholder="например, Жим в тренажёре Hammer" autocomplete="off"></div>
+  <p class="mut" style="margin:6px 0"><small>Какие мышцы работают</small></p><div class="row">${Object.entries(MUS).map(([k,n])=>`<button class="chip${ui.cx.m.includes(k)?' on':''}" data-a="cx-m" data-v="${k}">${n}</button>`).join('')}</div>
+  <div class="fld" style="margin-top:10px"><label class="mut" for="cxe"><small>Оборудование</small></label><select id="cxe" data-f="cxe">${eqs.map(q=>`<option${(ui.cx.eq||'тренажёр')===q?' selected':''}>${q}</option>`).join('')}</select></div>
+  <button class="pri" style="width:100%" data-a="cx-save">${ic('check')} Сохранить</button>`)}
 document.addEventListener('pointerover',e=>{const m=e.target.closest?.('.mus'),h=$('#mhint');if(!h||!m)return;h.innerHTML='<span class="acc">'+esc(MUS[m.dataset.v])+'</span>'});
 document.addEventListener('pointerout',e=>{const m=e.target.closest?.('.mus'),h=$('#mhint');if(!h||!m)return;const t=ui.sel?(GROUPS.find(g=>g[0]===ui.sel)?.[1]||MUS[ui.sel]):'';h.innerHTML=t?'<span class="acc">'+esc(t)+'</span>':''});
 document.addEventListener('input',e=>{
   const f=e.target.dataset.f;if(!f)return;
+  if(f==='cxn'){ui.cx.name=e.target.value;return}
   if(f==='cq'){ui.q=e.target.value;$('#clist').innerHTML=chartsList();drawCharts()}
   if(f==='pq'){ui.pq=e.target.value;$('#plist').innerHTML=pickerHTML()}
 });
 document.addEventListener('change',e=>{
   const t=e.target,f=t.dataset.f;if(!f)return;
+  if(f==='cxe'){ui.cx.eq=t.value;return}
+  if(f==='wname'){const p=S.plans.find(p=>p.id===ui.edit);if(p){p.names={...(p.names||{}),[ui.day]:t.value.trim()||wname({days:p.days},ui.day)};save();render()}return}
   if(f==='photo'){const file=t.files?.[0];t.value='';if(file)addPhoto(file);return}
   if(f==='flag'){ui.flags[t.value]=t.checked?1:0;$('#clist').innerHTML=chartsList();drawCharts()}
   if(f==='period'){ui.period=+t.value;$('#clist').innerHTML=chartsList();drawCharts()}
@@ -953,7 +1057,7 @@ document.addEventListener('change',e=>{
 
 /* ---------- подсказки ---------- */
 const INFO={
- streak:'Тренировки подряд. Дни отдыха по плану серию не прерывают.',
+ streak:'Тренировки подряд. До 2 дней отдыха между ними серию не прерывают.',
  heat:'Клетка — день. Чем ярче, тем больше упражнений. Нажми на день.',
  radar:'Подходы на каждую группу мышц за 30 дней.',
  plan:'Полоска — тренировка, где цель выполнена. Все заполнены — добавь вес. Справа — изменение веса.',
@@ -973,7 +1077,7 @@ function showPop(b){if(popFor===b){hidePop();return}hidePop();const p=$('#pop');
 addEventListener('scroll',hidePop,true);addEventListener('resize',hidePop);
 
 /* ---------- обновления ---------- */
-const APP_VERSION='2026.12.20-2',SITE='https://dan-plan.github.io/forma/',ONSITE=location.hostname==='dan-plan.github.io';
+const APP_VERSION='2026.12.21-1',SITE='https://dan-plan.github.io/forma/',ONSITE=location.hostname==='dan-plan.github.io';
 const newer=(a,b)=>String(a).localeCompare(String(b),'en',{numeric:true})>0;
 async function checkUpdate(){try{const r=await fetch(SITE+'version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).version;
   if(!newer(v,APP_VERSION))return;
@@ -995,17 +1099,17 @@ function tSess(stage){
   openSess();if(stage===2)logForm();
 }
 const STEPS=[
- {v:'overview',el:'.hero',t:'Стрик: сколько тренировок подряд. Чем он длиннее, тем больше и ярче огонёк — 6 уровней, от искры до «легенды». Дни отдыха по плану стрик не сбрасывают.'},
+ {v:'overview',el:'.hero',t:'Стрик: сколько тренировок подряд. Чем он длиннее, тем больше и ярче огонёк — 6 уровней, от искры до «легенды». До 2 дней отдыха между тренировками стрик не сбрасывают.'},
  {v:'overview',el:'#heat',t:'Активность как на GitHub: одна клетка — один день. Чем больше упражнений сделано в тот день, тем ярче клетка. Нажми на клетку — внизу появится, что было в этот день.'},
  {v:'overview',el:'svg[aria-label="Радар групп мышц"]',t:'Радар показывает, сколько подходов досталось каждой группе мышц за 30 дней. Подпись снизу называет отстающую группу.'},
  {v:'overview',el:'.pl li:nth-child(2)',t:'Упражнения из плана. Полоска заполняется, когда ты сделал все подходы и повторы на текущем весе. Все полоски полные — пора добавить вес (подсказка появится сама). Справа — насколько изменился вес с прошлого раза.'},
- {v:'overview',el:'.start',t:'Главная кнопка. Она запускает общий таймер тренировки и загружает план на сегодняшний день недели. Если на сегодня плана нет, предложит выбрать другой день или план.'},
+ {v:'overview',el:'.start',t:'Главная кнопка. Она запускает общий таймер и предлагает выбрать тренировку из плана — следующая по очереди подсвечена.'},
  {s:0,el:'#sess .exb',t:'Это экран тренировки: таймер сверху и упражнения на сегодня. Нажимаешь «Начать «название»» — фиксируется время начала упражнения.'},
  {s:1,el:'#sess .clock',t:'Упражнение идёт: таймер считает его время. Отсюда же можно включить отдых 60–180 секунд. Когда закончишь, жми «Закончить упражнение».'},
  {s:2,el:'#mbox .f3',top:1,t:'Вводишь, сколько сделал подходов, повторов и с каким весом. Значения уже подставлены из плана — обычно их нужно только поправить.'},
  {s:3,el:'#sess .exb.done',t:'Упражнение отмечено галочкой. Когда отметишь все, тренировка сохранится сама. Можно и раньше — «Закончить тренировку», а «Отменить» — если нажал случайно.'},
  {v:'muscles',sel:'legs',el:'#bodycard',t:'Мышцы спереди и сзади. Нажми на мышцу или группу — она подсветится, а ниже появятся упражнения для неё. Кнопка «в план» добавляет упражнение в нужный день.'},
- {v:'plans',el:'main .card',t:'Планы: их может быть несколько, активный отмечен. Внутри — упражнения по дням недели с подходами, повторами и весом.'},
+ {v:'plans',el:'main .card',t:'Планы: их может быть несколько, активный отмечен. Внутри — тренировки (A, B, C…) с упражнениями, подходами, повторами и весом, без привязки к дням недели.'},
  {v:'charts',el:'.sticky',t:'Графики по каждому упражнению из плана. Галочками включаешь вес, повторы, объём и время, поиск — чтобы не листать.'},
  {v:'history',el:'.hrow',t:'История: все тренировки с длительностью и объёмом. Нажми на строку — раскроются упражнения.'},
  {v:'settings',el:'.themes',t:'Темы и светлая/тёмная версия (кнопки в шапке тоже это делают). Ниже — правило прогрессии веса и API для виджетов. Всё, тур окончен!'}
