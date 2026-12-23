@@ -948,7 +948,7 @@ function render(){hidePop();rebuildEx();
   if(ui.view==='charts'){ro.disconnect();ro.observe($('#clist'));drawCharts()}
 }
 function go(v){ui.view=v;ui.edit=null;if(location.hash.slice(1)!==v)history.replaceState(null,'','#'+v);render();scrollTo(0,0)}
-addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(h&&h!==ui.view){ui.view=h==='api'?'settings':h;render()}});
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(h.startsWith('add='))return askPreset();if(h&&h!==ui.view){ui.view=h==='api'?'settings':h;render()}});
 
 /* ---------- события ---------- */
 document.addEventListener('click',e=>{
@@ -1029,6 +1029,7 @@ document.addEventListener('click',e=>{
     case 'hopen':ui.open[v]=!ui.open[v];render();break;
     case 'hdel':modal(head('Удалить тренировку?')+`<div class="row"><button data-a="close">Отмена</button><button class="pri" data-a="hdel-yes" data-v="${v}">Удалить</button></div>`);break;
     case 'hdel-yes':S.workouts=S.workouts.filter(w=>w.id!==v);save();closeModal();render();break;
+    case 'preset-add':addPreset(v);break;
     case 'demo-clear':S={settings:S.settings,plans:[],active:null,workouts:[],session:null,demo:false,started:true,updated:0};save();closeModal();go('plans');toast('Пример убран — создай свой план');break;
     case 'demo-load':{const st=S.settings;S=demo();S.settings=st;save();render();toast('Пример загружен');break}
     case 'copy':{const t=v==='export'?JSON.stringify(S):JSON.stringify(summary(),null,2);navigator.clipboard?.writeText(t).then(()=>toast('Скопировано'),()=>toast('Не удалось скопировать'));break}
@@ -1088,7 +1089,7 @@ function showPop(b){if(popFor===b){hidePop();return}hidePop();const p=$('#pop');
 addEventListener('scroll',hidePop,true);addEventListener('resize',hidePop);
 
 /* ---------- обновления ---------- */
-const APP_VERSION='2026.12.21-2',SITE='https://dan-plan.github.io/forma/',ONSITE=location.hostname==='dan-plan.github.io';
+const APP_VERSION='2026.12.23-1',SITE='https://dan-plan.github.io/forma/',ONSITE=location.hostname==='dan-plan.github.io';
 const newer=(a,b)=>String(a).localeCompare(String(b),'en',{numeric:true})>0;
 async function checkUpdate(){try{const r=await fetch(SITE+'version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).version;
   if(!newer(v,APP_VERSION))return;
@@ -1138,11 +1139,32 @@ function tourShow(){
   setTimeout(()=>{const e=document.querySelector(st.el);if(e){e.classList.add('thl');e.scrollIntoView({block:'center',behavior:'smooth'})}},60);
 }
 
+/* ---------- готовые тренировки по ссылке #add=код ---------- */
+const PRESETS={'2109a':{name:'Грудь и плечи (21.09)',
+  custom:[
+    {id:'c2109_fly',name:'Разводка гантелей лёжа с поднятыми ногами',m:['chest'],eq:'гантели',iso:true},
+    {id:'c2109_hammer',name:'Жим в Хаммере на грудь (лёгкий памп)',m:['chest','triceps','delts_f'],eq:'тренажёр',iso:false},
+    {id:'c2109_crunch',name:'Скручивания на наклонной',m:['abs'],eq:'своё тело',iso:true}],
+  items:[['bench',3,8],['incline_bb',3,8],['c2109_fly',3,10],['c2109_hammer',4,100],['tri_pd',3,12],['front_raise',4,10],['db_press',3,10],['c2109_crunch',3,20],['hyperext',3,20]]}};
+const presetPlan=pr=>S.plans.find(p=>Object.values(p.names||{}).includes(pr.name));
+function askPreset(){const m=location.hash.match(/^#add=(\w+)$/);if(!m)return;const pr=PRESETS[m[1]];
+  history.replaceState(null,'','#plans');ui.view='plans';ui.edit=null;render();
+  if(!pr)return;
+  if(presetPlan(pr)){toast('Эта тренировка уже есть в плане');return}
+  modal(head('Добавить тренировку?')+`<p class="mut">«${esc(pr.name)}», упражнений: ${pr.items.length}. Журнал тренировок не изменится.</p><div class="row"><button class="pri" data-a="preset-add" data-v="${m[1]}">${ic('check')} Добавить</button></div>`)}
+function addPreset(id){const pr=PRESETS[id];if(!pr||presetPlan(pr))return;
+  const have=new Set((S.custom||[]).map(e=>e.id));
+  S.custom=[...(S.custom||[]),...pr.custom.filter(e=>!have.has(e.id)).map(e=>({...e,custom:true}))];rebuildEx();
+  let p=activePlan();if(!p){p={id:'p'+Date.now(),name:'Мой план',days:{}};S.plans.push(p);S.active=p.id}
+  const k=Math.max(0,...wkeys(p))+1;p.days[k]=pr.items.map(([ex,sets,reps])=>({ex,sets,reps,weight:hist(ex).slice(-1)[0]?.weight||0}));
+  p.names={...(p.names||{}),[k]:pr.name};save();closeModal();render();toast('Тренировка добавлена')}
+
 /* ---------- старт ---------- */
 {const h=location.hash.slice(1);if(h)ui.view=h==='api'?'settings':h}
 render();
 loadPhotos();
 if(S.session)openSess();
+askPreset();
 bridge();
 
 /* синхронизация с аккаунтом (если доступна) */
