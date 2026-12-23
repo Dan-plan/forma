@@ -1,0 +1,31 @@
+name: Сводка APK
+on:
+  push:
+    paths: ['school/**', '.github/workflows/svodka-apk.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: school
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '21'}
+      - name: Flutter
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -sSfO https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.50.4-stable.tar.xz
+          tar xf flutter_linux_3.50.4-stable.tar.xz
+          echo "$PWD/flutter/bin" >> "$GITHUB_PATH"
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      - run: flutter build apk --release --target-platform android-arm,android-arm64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: svodka-apk
+          path: school/build/app/outputs/flutter-apk/app-release.apk

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Сводка</string>
+    <string name="widget_description">Важное из ваших чатов</string>
+    <string name="widget_choose">Что показывать в виджете</string>
+    <string name="widget_all">Всё важное</string>
+    <string name="widget_empty">Пока ничего нового</string>
+    <string name="collector_name">Сводка: сбор сообщений</string>
+</resources>
