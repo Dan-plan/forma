@@ -14,7 +14,15 @@ class AppSource {
   /// Слова через запятую: брать только чаты, в названии которых есть одно из
   /// них. Пусто = все чаты.
   final String chats;
-  const AppSource(this.package, this.label, [this.chats = '']);
+
+  /// Убирать уведомление с телефона, как только сообщение собрано.
+  final bool hide;
+  const AppSource(
+    this.package,
+    this.label, [
+    this.chats = '',
+    this.hide = false,
+  ]);
 
   bool accepts(String chat) {
     final words = chats
@@ -25,9 +33,18 @@ class AppSource {
     return words.isEmpty || words.any(chat.toLowerCase().contains);
   }
 
-  Map<String, dynamic> toJson() => {'p': package, 'l': label, 'c': chats};
-  factory AppSource.fromJson(Map<String, dynamic> j) =>
-      AppSource(j['p'] as String, j['l'] as String, j['c'] as String);
+  Map<String, dynamic> toJson() => {
+    'p': package,
+    'l': label,
+    'c': chats,
+    'h': hide,
+  };
+  factory AppSource.fromJson(Map<String, dynamic> j) => AppSource(
+    j['p'] as String,
+    j['l'] as String,
+    j['c'] as String,
+    j['h'] == true,
+  );
 
   static List<AppSource> decode(String? s) => [
     for (final j in jsonDecode(s ?? '[]') as List)
@@ -41,6 +58,7 @@ Future<int> importInbox(
   Store store,
   Directory dir,
   List<AppSource> sources,
+  Directory images,
 ) async {
   if (!await dir.exists()) return 0;
   final files = [
@@ -52,8 +70,24 @@ Future<int> importInbox(
   for (final f in files) {
     try {
       final j = jsonDecode(await f.readAsString()) as Map<String, dynamic>;
-      final m = messageFromInbox(j, byPackage);
-      if (m != null && await store.addMessage(m)) n++;
+      final name = j['image'] as String? ?? '';
+      final picture = File('${dir.path}/$name');
+      final has = name.isNotEmpty && await picture.exists();
+      final m = messageFromInbox(
+        j,
+        byPackage,
+        has ? '${images.path}/$name' : '',
+      );
+      if (has && m != null) {
+        await images.create(recursive: true);
+        await picture.copy(m.image);
+      }
+      final added = m != null && await store.addMessage(m);
+      if (added) n++;
+      if (has) {
+        await picture.delete();
+        if (m != null && !added) await File(m.image).delete();
+      }
     } on FormatException {
       // Испорченный файл просто удаляем.
     }
@@ -64,8 +98,9 @@ Future<int> importInbox(
 
 Message? messageFromInbox(
   Map<String, dynamic> j,
-  Map<String, AppSource> sources,
-) {
+  Map<String, AppSource> sources, [
+  String image = '',
+]) {
   final pkg = j['source'] as String;
   final text = j['text'] as String;
   final time = DateTime.fromMillisecondsSinceEpoch(j['time'] as int);
@@ -75,7 +110,8 @@ Message? messageFromInbox(
       label: 'Поделились',
       text: text,
       time: time,
-      key: 'share|${time.millisecondsSinceEpoch}|$text',
+      key: 'share|${time.millisecondsSinceEpoch}|$text|$image',
+      image: image,
     );
   }
   final chat = j['chat'] as String;
@@ -95,6 +131,7 @@ Message? messageFromInbox(
     text: text,
     time: time,
     key: '$pkg|$chat|$sender|$stamp|$text',
+    image: image,
   );
 }
 
@@ -127,14 +164,36 @@ class TelegramBot {
 
   Future<String> username() async => (await _call('getMe'))['username'];
 
-  Future<int> fetch(Store store) async {
+  Future<String> _photo(String fileId, Directory images) async {
+    final f = await _call('getFile', {'file_id': fileId});
+    try {
+      final r = await client
+          .get(
+            Uri.https('api.telegram.org', '/file/bot$token/${f['file_path']}'),
+          )
+          .timeout(const Duration(seconds: 60));
+      if (r.statusCode != 200) return '';
+      await images.create(recursive: true);
+      final file = File('${images.path}/tg-${f['file_unique_id']}.jpg');
+      await file.writeAsBytes(r.bodyBytes);
+      return file.path;
+    } catch (_) {
+      throw SourceException('Не удалось скачать фото из Telegram');
+    }
+  }
+
+  Future<int> fetch(Store store, Directory images) async {
     var n = 0;
     while (true) {
       final offset = await store.get('tg_offset') ?? '0';
       final updates =
           await _call('getUpdates', {'offset': offset, 'limit': '100'}) as List;
       for (final u in updates) {
-        final m = messageFromTelegram(u as Map<String, dynamic>);
+        final photo = telegramPhoto(u as Map<String, dynamic>);
+        final m = messageFromTelegram(
+          u,
+          photo == null ? '' : await _photo(photo, images),
+        );
         if (m != null && await store.addMessage(m)) n++;
         await store.set('tg_offset', '${(u['update_id'] as int) + 1}');
       }
@@ -150,10 +209,24 @@ class SourceException implements Exception {
   String toString() => message;
 }
 
-Message? messageFromTelegram(Map<String, dynamic> u) {
+/// Самый крупный вариант фото или картинка, отправленная файлом.
+String? telegramPhoto(Map<String, dynamic> u) {
+  final m = (u['message'] ?? u['channel_post']) as Map?;
+  final doc = m?['document'] as Map?;
+  final sizes = m?['photo'] as List? ?? const [];
+  if (sizes.isNotEmpty) return sizes.last['file_id'] as String;
+  final small = (doc?['file_size'] as int? ?? 0) < 5 << 20;
+  return '${doc?['mime_type']}'.startsWith('image/') && small
+      ? doc!['file_id'] as String
+      : null;
+}
+
+Message? messageFromTelegram(Map<String, dynamic> u, [String image = '']) {
   final m = (u['message'] ?? u['channel_post']) as Map<String, dynamic>?;
-  final text = (m?['text'] ?? m?['caption']) as String?;
-  if (m == null || text == null || text.startsWith('/')) return null;
+  final text = (m?['text'] ?? m?['caption'] ?? '') as String;
+  if (m == null || text.startsWith('/')) return null;
+  final photo = telegramPhoto(u) != null;
+  if (text.isEmpty && !photo) return null;
   String person(Map? p) =>
       [p?['first_name'], p?['last_name']].whereType<String>().join(' ');
   final chat = m['chat'] as Map;
@@ -167,8 +240,9 @@ Message? messageFromTelegram(Map<String, dynamic> u) {
     sender: fwd == null
         ? person(m['from'] as Map?)
         : '${fwd['sender_user_name'] ?? person(fwd['sender_user'] as Map?)}',
-    text: text,
+    text: photo && image.isEmpty ? '$text (фото не скачалось)'.trim() : text,
     time: DateTime.fromMillisecondsSinceEpoch(date * 1000),
     key: 'tg|${chat['id']}|${m['message_id']}',
+    image: image,
   );
 }

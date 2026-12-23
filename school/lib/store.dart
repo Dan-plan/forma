@@ -11,6 +11,12 @@ class Message {
   final String text;
   final DateTime time;
 
+  /// Файл картинки или пусто.
+  final String image;
+
+  /// Картинку ещё не читала нейросеть.
+  final bool unread;
+
   /// Ключ, по которому отсеиваются повторы.
   final String key;
 
@@ -22,6 +28,8 @@ class Message {
     this.sender = '',
     required this.text,
     required this.time,
+    this.image = '',
+    this.unread = false,
     required this.key,
   });
 
@@ -34,6 +42,8 @@ class Message {
     text: r['text'] as String,
     time: DateTime.fromMillisecondsSinceEpoch(r['time'] as int),
     key: r['ukey'] as String,
+    image: r['image'] as String,
+    unread: r['unread'] == 1,
   );
 }
 
@@ -104,12 +114,28 @@ class Store {
     final file = path ?? p.join(await f.getDatabasesPath(), 'svodka.db');
     final db = await f.openDatabase(
       file,
-      options: OpenDatabaseOptions(version: 1, onCreate: _create),
+      options: OpenDatabaseOptions(
+        version: 2,
+        onCreate: (db, _) async {
+          await _create(db);
+          await _addImages(db);
+        },
+        onUpgrade: (db, _, _) => _addImages(db),
+      ),
     );
     return Store(db);
   }
 
-  static Future<void> _create(Database db, int _) async {
+  static Future<void> _addImages(Database db) async {
+    await db.execute(
+      "ALTER TABLE messages ADD COLUMN image TEXT NOT NULL DEFAULT ''",
+    );
+    await db.execute(
+      'ALTER TABLE messages ADD COLUMN unread INTEGER NOT NULL DEFAULT 0',
+    );
+  }
+
+  static Future<void> _create(Database db) async {
     await db.execute(
       '''
       CREATE TABLE messages(
@@ -145,7 +171,7 @@ class Store {
   // ---- сообщения ----
   /// Возвращает true, если сообщение новое.
   Future<bool> addMessage(Message m) async {
-    if (m.text.trim().isEmpty) return false;
+    if (m.text.trim().isEmpty && m.image.isEmpty) return false;
     final before = await db.query(
       'messages',
       columns: ['id'],
@@ -161,9 +187,36 @@ class Store {
       'text': m.text.trim(),
       'time': m.time.millisecondsSinceEpoch,
       'ukey': m.key,
+      'image': m.image,
+      'unread': m.image.isEmpty ? 0 : 1,
     }, conflictAlgorithm: ConflictAlgorithm.ignore);
     return true;
   }
+
+  Future<List<Message>> unreadImages() async => [
+    for (final r in await db.query(
+      'messages',
+      where: 'unread=1',
+      orderBy: 'id',
+    ))
+      Message.fromRow(r),
+  ];
+
+  Future<void> setImageText(int id, String text) => db.update(
+    'messages',
+    {'text': text, 'unread': 0},
+    where: 'id=? AND unread=1',
+    whereArgs: [id],
+  );
+
+  /// Картинка будет прочитана заново, а правила проверят её ещё раз.
+  Future<void> rereadImage(int id) => db.transaction((t) async {
+    await t.update('messages', {'unread': 1}, where: 'id=?', whereArgs: [id]);
+    await t.rawUpdate('UPDATE filters SET cursor=? WHERE cursor>=?', [
+      id - 1,
+      id,
+    ]);
+  });
 
   Future<List<Message>> messages({int limit = 500}) async => [
     for (final r in await db.query(
@@ -251,6 +304,17 @@ class Store {
     where: 'id=?',
     whereArgs: [id],
   );
+
+  /// Последние находки: нейросеть получает их, чтобы не повторяться.
+  Future<List<Finding>> recentFindings(List<Filter> filters) async => [
+    for (final r in await db.query(
+      'findings',
+      where: 'filter_id IN (${filters.map((f) => f.id).join(',')})',
+      orderBy: 'id DESC',
+      limit: 60,
+    ))
+      Finding.fromRow(r),
+  ];
 
   /// Сохраняет ответ нейросети и двигает курсоры одним шагом. Правила, которые
   /// за время запроса изменили или уже проверили из фона, пропускаются.

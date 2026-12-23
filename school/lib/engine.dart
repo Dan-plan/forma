@@ -7,13 +7,35 @@ import 'package:home_widget/home_widget.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'ai.dart';
+import 'connectors.dart';
 import 'sources.dart';
 import 'store.dart';
 
 const batchSize = 30;
 
+/// Превращает картинки в текст. Делается до правил, чтобы те видели содержимое.
+Future<void> readImages(Store store, Ai ai) async {
+  for (final m in await store.unreadImages()) {
+    final file = File(m.image);
+    var text = '(не удалось прочитать изображение)';
+    if (await file.exists()) {
+      try {
+        text = await ai.readImage(await file.readAsBytes());
+      } on AiException catch (e) {
+        // Из-за одной плохой картинки остальное останавливаться не должно.
+        if (!e.permanent) rethrow;
+      }
+    }
+    await store.setImageText(
+      m.id,
+      m.text.isEmpty ? text : '${m.text}\n\n$text',
+    );
+  }
+}
+
 /// Прогоняет непроверенные сообщения через нейросеть. Возвращает число находок.
 Future<int> runFilters(Store store, Ai ai, {DateTime? now}) async {
+  await readImages(store, ai);
   var found = 0;
   while (true) {
     final filters = (await store.filters()).where((f) => f.enabled).toList();
@@ -27,7 +49,12 @@ Future<int> runFilters(Store store, Ai ai, {DateTime? now}) async {
       final batch = await store.messagesAfter(g.key, batchSize);
       if (batch.isEmpty) continue;
       worked = true;
-      final items = await ai.analyze(g.value, batch, now ?? DateTime.now());
+      final items = await ai.analyze(
+        g.value,
+        batch,
+        now ?? DateTime.now(),
+        await store.recentFindings(g.value),
+      );
       found += await store.commit(g.value, batch.last.id, items);
     }
     if (!worked) return found;
@@ -97,9 +124,47 @@ class Engine {
 
   Future<void> saveApps(List<AppSource> list) async {
     await store.set('apps', jsonEncode(list));
-    await _native.invokeMethod('setPackages', [
-      for (final s in list) s.package,
-    ]);
+    await pushApps();
+  }
+
+  /// Передаёт выбор приложений и чатов перехватчику уведомлений.
+  Future<void> pushApps() async {
+    if (!Platform.isAndroid) return;
+    await _native.invokeMethod('setSources', jsonEncode(await apps()));
+  }
+
+  // ---- подключённые платформы ----
+  Future<List<Connector>> connectors() async =>
+      Connector.decode(await store.get('connectors'));
+
+  Future<void> saveConnector(Connector c, Map<String, String> secrets) async {
+    await _secrets.write(key: 'conn_${c.id}', value: jsonEncode(secrets));
+    await store.set('connectors', jsonEncode([...await connectors(), c]));
+  }
+
+  Future<void> deleteConnector(String id) async {
+    await store.set(
+      'connectors',
+      jsonEncode([
+        for (final c in await connectors())
+          if (c.id != id) c,
+      ]),
+    );
+    await _secrets.delete(key: 'conn_$id');
+  }
+
+  Future<Map<String, String>> _connectorSecrets(String id) async =>
+      (jsonDecode(await _secrets.read(key: 'conn_$id') ?? '{}') as Map)
+          .cast<String, String>();
+
+  Future<Directory> imagesDir() async =>
+      Directory('${(await getApplicationSupportDirectory()).path}/images');
+
+  Future<void> deleteMessage(Message m) async {
+    await store.deleteMessage(m.id);
+    if (m.image.isEmpty) return;
+    final f = File(m.image);
+    if (await f.exists()) await f.delete();
   }
 
   Future<bool> canReadNotifications() async =>
@@ -114,15 +179,31 @@ class Engine {
   Future<int> collect(List<String> errors) async {
     var n = 0;
     final base = await getApplicationSupportDirectory();
+    final images = await imagesDir();
     n += await importInbox(
       store,
       Directory('${base.path}/inbox'),
       await apps(),
+      images,
     );
     final token = await botToken();
     if (token != null) {
       try {
-        n += await TelegramBot(token).fetch(store);
+        n += await TelegramBot(token).fetch(store, images);
+      } on SourceException catch (e) {
+        errors.add(e.message);
+      }
+    }
+    for (final c in await connectors()) {
+      if (c.option.method != Method.api) continue;
+      try {
+        final list = await ConnectorRunner(
+          c,
+          await _connectorSecrets(c.id),
+        ).run();
+        for (final m in list) {
+          if (await store.addMessage(m)) n++;
+        }
       } on SourceException catch (e) {
         errors.add(e.message);
       }
@@ -130,9 +211,21 @@ class Engine {
     return n;
   }
 
-  Future<SyncResult> sync() async {
+  /// [readPage] открывает сайт в браузере приложения; в фоне его нет.
+  Future<SyncResult> sync({
+    Future<String> Function(Connector)? readPage,
+  }) async {
     final errors = <String>[];
-    final n = await collect(errors);
+    var n = await collect(errors);
+    for (final c in await connectors()) {
+      if (c.option.method != Method.web || readPage == null) continue;
+      try {
+        final m = pageMessage(c, await readPage(c), DateTime.now());
+        if (await store.addMessage(m)) n++;
+      } on SourceException catch (e) {
+        errors.add(e.message);
+      }
+    }
     var found = 0;
     final cfg = await aiConfig();
     if (cfg != null) {

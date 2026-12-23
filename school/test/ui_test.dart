@@ -167,6 +167,29 @@ void main() {
     await t.tap(find.text('Подключения'));
     await settle();
     await shot(t, '4-connections');
+    await t.tap(find.text('Подключить любую платформу'));
+    await settle();
+    await t.enterText(find.byType(TextField).first, 'Журнал');
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (c) async => c.method == 'Clipboard.getData'
+          ? {
+              'text': '{"options":[{"method":"web","explain":"Приложение будет читать страницу дневника.","steps":["Нажмите «Подключить» и войдите","Откройте страницу с заданиями"],"url":"https://j.example/"},{"method":"notifications","explain":"Текст из уведомлений приложения."}]}',
+            }
+          : null,
+    );
+    await settle();
+    await t.tap(find.text('Вставить ответ'));
+    await settle();
+    expect(find.text('Чтение сайта после входа'), findsOneWidget);
+    expect(
+      find.text('Подключить'),
+      findsOneWidget,
+    ); // уведомления только на Android
+    await shot(t, '6-connect');
+    await t.pageBack();
+    await settle();
+
     await t.tap(find.text('Не подключена'));
     await settle();
     expect(find.text('Gemini'), findsOneWidget);

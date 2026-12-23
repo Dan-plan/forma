@@ -1,8 +1,10 @@
 package com.danplan.svodka
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.widget.Toast
 import androidx.core.app.NotificationManagerCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -21,11 +23,35 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun takeShared(intent: Intent?) {
-        if (intent?.action != Intent.ACTION_SEND) return
+        if (intent == null) return
+        if (intent.action != Intent.ACTION_SEND && intent.action != Intent.ACTION_SEND_MULTIPLE) return
         // Открытие из списка недавних повторяет старый intent.
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
-        val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString() ?: return
-        Inbox.put(this, "share", "", "", text, System.currentTimeMillis(), true)
+        val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString().orEmpty()
+        val now = System.currentTimeMillis()
+        val images = sharedUris(intent).mapNotNull { Inbox.saveImage(this, it) }
+        if (images.isEmpty()) {
+            if (intent.type?.startsWith("image/") == true && text.isBlank()) {
+                Toast.makeText(this, R.string.image_failed, Toast.LENGTH_LONG).show()
+            }
+            Inbox.put(this, "share", "", "", text, now, true)
+        }
+        images.forEachIndexed { i, image ->
+            Inbox.put(this, "share", "", "", if (i == 0) text else "", now, true, image)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun sharedUris(intent: Intent): List<Uri> {
+        val uris = if (intent.action == Intent.ACTION_SEND_MULTIPLE) {
+            intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM).orEmpty()
+        } else {
+            listOfNotNull(intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM))
+        }
+        // Чужое приложение не должно подсунуть нам наши же файлы.
+        return uris.filter {
+            it.scheme == "content" && it.authority?.startsWith(packageName) != true
+        }
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -41,9 +67,9 @@ class MainActivity : FlutterActivity() {
                         startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
                         result.success(null)
                     }
-                    "setPackages" -> {
-                        val list = call.arguments<List<String>>() ?: emptyList()
-                        Inbox.prefs(this).edit().putStringSet("packages", list.toSet()).apply()
+                    "setSources" -> {
+                        Inbox.prefs(this).edit()
+                            .putString("sources", call.arguments<String>()).apply()
                         result.success(null)
                     }
                     "listApps" -> Thread {

@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:svodka/ai.dart';
+import 'package:svodka/connectors.dart';
 import 'package:svodka/engine.dart';
 import 'package:svodka/sources.dart';
 import 'package:svodka/store.dart';
@@ -283,7 +284,7 @@ void main() {
     File('${dir.path}/z.json').writeAsStringSync('{');
     final n = await importInbox(s, dir, const [
       AppSource('viber', 'Viber', '7б, школа'),
-    ]);
+    ], Directory('${dir.path}/img'));
     expect(n, 3);
     expect((await s.messages()).map((m) => m.text).toSet(), {
       'Собрание',
@@ -333,10 +334,10 @@ void main() {
           });
         }),
       );
-      expect(await bot.fetch(s), 1);
+      expect(await bot.fetch(s, Directory.systemTemp), 1);
       final m = (await s.messages()).single;
       expect([m.sender, m.time.millisecondsSinceEpoch], ['Ольга', 50000]);
-      await bot.fetch(s);
+      await bot.fetch(s, Directory.systemTemp);
       expect(offsets, ['0', '7']);
       final broken = TelegramBot(
         'SECRET',
@@ -365,5 +366,235 @@ void main() {
       ),
     );
     expect(j[0]['lines'], ['24.12  A']);
+  });
+
+  Connector api(List<Map<String, dynamic>> requests) => Connector(
+    'c1',
+    'Журнал',
+    ConnectorOption.parse({'method': 'api', 'requests': requests})!,
+  );
+
+  test('подключение: вход, куки, сохранение значения, список', () async {
+    final reqs = <http.Request>[];
+    final c = api([
+      {
+        'method': 'POST',
+        'url': 'https://j.example/login',
+        'json': {'p': '{{pass}}'},
+        'save': {'tok': 'data.token'},
+      },
+      {
+        'url': 'https://j.example/m?from={{week_ago}}&q={{pass}}',
+        'headers': {'Authorization': 'Bearer {{tok}}'},
+        'collect': true,
+        'items': 'list',
+        'text': 'title|body',
+        'sender': 'a.n',
+        'time': 't',
+        'key': 'id',
+      },
+    ]);
+    final r = await ConnectorRunner(
+      c,
+      {'pass': 'a"&b'},
+      now: DateTime(2026, 12, 23),
+      client: MockClient((q) async {
+        reqs.add(q);
+        if (q.url.path == '/login') {
+          return http.Response(
+            '{"data":{"token":"T"}}',
+            200,
+            headers: {'set-cookie': 'sid=1; Path=/'},
+          );
+        }
+        return js({
+          'list': [
+            {
+              'id': 1,
+              'title': 'Урок',
+              'body': '<p>стр. 5</p>',
+              'a': {'n': 'Анна'},
+              't': 1700000000,
+            },
+            {'id': 2},
+          ],
+        });
+      }),
+    ).run();
+    expect(jsonDecode(reqs[0].body), {'p': 'a"&b'});
+    expect(reqs[1].headers['Authorization'], 'Bearer T');
+    expect(reqs[1].headers['cookie'], 'sid=1');
+    expect(reqs[1].url.queryParameters, {'from': '2026-12-16', 'q': 'a"&b'});
+    expect(r.single.text, 'Урок\nстр. 5');
+    expect(r.single.sender, 'Анна');
+    expect(r.single.time.millisecondsSinceEpoch, 1700000000000);
+  });
+
+  test(
+    'подключение: ключ не попадает в ошибку, переадресация не выполняется',
+    () async {
+      final c = api([
+        {'url': 'https://j.example/x', 'collect': true},
+      ]);
+      for (final code in [500, 302]) {
+        await expectLater(
+          ConnectorRunner(
+            c,
+            {'k': 'SECRET'},
+            client: MockClient((q) async {
+              expect(q.followRedirects, false);
+              return http.Response('bad SECRET', code);
+            }),
+          ).run(),
+          throwsA(
+            predicate(
+              (e) =>
+                  e is SourceException &&
+                  !'$e'.contains('SECRET') &&
+                  '$e'.contains('$code'),
+            ),
+          ),
+        );
+      }
+    },
+  );
+
+  test(
+    'подключение: RSS читается целиком, повтор той же страницы не новый',
+    () async {
+      final c = api([
+        {'url': 'https://j.example/rss', 'collect': true},
+      ]);
+      Future<Message> get() async => (await ConnectorRunner(
+        c,
+        {},
+        client: MockClient(
+          (_) async => http.Response.bytes(
+            utf8.encode(
+              '<rss><item><title><![CDATA[Собрание]]></title></item></rss>',
+            ),
+            200,
+          ),
+        ),
+      ).run()).single;
+      expect((await get()).text, 'Собрание');
+      expect(await s.addMessage(await get()), true);
+      expect(await s.addMessage(await get()), false);
+    },
+  );
+
+  test('ответ нейросети: небезопасные способы отбрасываются', () {
+    final o = parseOptions(
+      'Вот: {"options":['
+      '{"method":"api","requests":[{"url":"http://a.b/"}]},'
+      '{"method":"api","requests":[{"url":"https://{{host}}/"}]},'
+      '{"method":"api","requests":[{"url":"https://good.example@evil.example/"}]},'
+      '{"method":"web","url":"javascript:1"},'
+      '{"method":"hack"},'
+      '{"method":"web","url":"https://j.example/","steps":["Войдите"]}]} готово',
+    );
+    expect(o.single.url, 'https://j.example/');
+    expect(o.single.steps, ['Войдите']);
+    expect(() => parseOptions('не знаю'), throwsA(isA<AiException>()));
+  });
+
+  test('пример из инструкции сам проходит проверку', () {
+    final a = connectorPrompt.indexOf('{"options"');
+    final b = connectorPrompt.indexOf('Правила для api');
+    final o = parseOptions(connectorPrompt.substring(a, b)).single;
+    expect(o.hosts, {'api.example.com'});
+  });
+
+  test(
+    'картинка: читается, потом проверяется правилами, плохая не мешает',
+    () async {
+      final dir = await Directory.systemTemp.createTemp();
+      addTearDown(() => dir.delete(recursive: true));
+      File('${dir.path}/a.jpg').writeAsBytesSync([0xFF, 0xD8]);
+      File('${dir.path}/b.jpg').writeAsBytesSync([0x89, 0x50]);
+      File('${dir.path}/1.json').writeAsStringSync(
+        jsonEncode({
+          'source': 'share',
+          'text': '',
+          'time': 1,
+          'image': 'a.jpg',
+        }),
+      );
+      File('${dir.path}/2.json').writeAsStringSync(
+        jsonEncode({
+          'source': 'share',
+          'text': 'подпись',
+          'time': 2,
+          'image': 'b.jpg',
+        }),
+      );
+      expect(await importInbox(s, dir, [], Directory('${dir.path}/img')), 2);
+      expect(File('${dir.path}/a.jpg').existsSync(), false);
+      final f = await s.addFilter('n', 'p');
+      final bodies = <String>[];
+      final ai = Ai(
+        geminiCfg,
+        MockClient((r) async {
+          bodies.add(r.body);
+          if (r.body.contains('image/png')) {
+            return js({
+              'error': {'message': 'bad'},
+            }, 400);
+          }
+          if (r.body.contains('image/jpeg')) {
+            return js({
+              'candidates': [
+                {
+                  'finishReason': 'STOP',
+                  'content': {
+                    'parts': [
+                      {'text': 'Контрольная'},
+                    ],
+                  },
+                },
+              ],
+            });
+          }
+          return gemini([item(f, 1, 'Контрольная')]);
+        }),
+      );
+      expect(await runFilters(s, ai), 1);
+      expect(bodies.last, contains('Контрольная'));
+      expect((await s.message(2))!.text, startsWith('подпись'));
+      expect(await s.unreadImages(), isEmpty);
+    },
+  );
+
+  test('уже найденное передаётся нейросети, чтобы не повторяться', () async {
+    final f = await s.addFilter('n', 'p');
+    var last = '';
+    final ai = Ai(
+      geminiCfg,
+      MockClient((r) async {
+        last = r.body;
+        return gemini([item(f, 1, 'Экскурсия')]);
+      }),
+    );
+    await s.addMessage(msg('a'));
+    await runFilters(s, ai);
+    expect(last, isNot(contains('Экскурсия')));
+    await s.addMessage(msg('b'));
+    await runFilters(s, ai);
+    expect(last, contains('Экскурсия'));
+  });
+
+  test('обновление базы первой версии сохраняет сообщения', () async {
+    final dir = await Directory.systemTemp.createTemp();
+    addTearDown(() => dir.delete(recursive: true));
+    final path = '${dir.path}/old.db';
+    final old = await Store.open(databaseFactoryFfiNoIsolate, path);
+    await old.addMessage(msg('старое'));
+    await old.db.execute('ALTER TABLE messages DROP COLUMN image');
+    await old.db.execute('ALTER TABLE messages DROP COLUMN unread');
+    await old.db.setVersion(1);
+    await old.db.close();
+    final now = await Store.open(databaseFactoryFfiNoIsolate, path);
+    expect((await now.messages()).single.text, 'старое');
+    await now.db.close();
   });
 }

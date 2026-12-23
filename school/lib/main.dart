@@ -21,6 +21,7 @@ Future<void> main() async {
   final engine = Engine(await Store.open());
   runApp(SvodkaApp(engine: engine));
   if (Platform.isAndroid) {
+    await engine.pushApps();
     await Workmanager().initialize(background);
     await Workmanager().registerPeriodicTask(
       'sync',

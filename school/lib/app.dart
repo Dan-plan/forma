@@ -1,9 +1,13 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'ai.dart';
+import 'browser.dart';
+import 'connect.dart';
+import 'connectors.dart';
 import 'engine.dart';
 import 'sources.dart';
 import 'store.dart';
@@ -52,6 +56,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   bool showDone = false;
   String? onlySource;
   String query = '';
+  final reader = PageReader();
 
   Store get store => widget.engine.store;
 
@@ -93,7 +98,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     setState(() => busy = true);
     String? note;
     try {
-      final r = await widget.engine.sync();
+      final r = await widget.engine.sync(readPage: reader.read);
       if (r.errors.isNotEmpty) {
         note = r.errors.join('\n');
       } else if (manual) {
@@ -121,7 +126,15 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => Stack(
+    children: [
+      // Сайты загружаются под основным экраном, пользователь их не видит.
+      Positioned.fill(child: PageReaderView(reader)),
+      _screen(),
+    ],
+  );
+
+  Widget _screen() => Scaffold(
     appBar: AppBar(
       title: Text(
         const ['Сводка', 'Все сообщения', 'Правила', 'Подключения'][tab],
@@ -148,9 +161,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     },
     floatingActionButton: switch (tab) {
       1 => FloatingActionButton.extended(
-        onPressed: _addMessage,
-        icon: const Icon(Icons.content_paste),
-        label: const Text('Вставить текст'),
+        onPressed: _add,
+        icon: const Icon(Icons.add),
+        label: const Text('Добавить'),
       ),
       2 => FloatingActionButton.extended(
         onPressed: () => _editRule(null),
@@ -326,8 +339,13 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             itemBuilder: (_, i) {
               final m = list[i];
               return ListTile(
+                leading: m.image.isEmpty
+                    ? null
+                    : const Icon(Icons.image_outlined),
                 title: Text(
-                  m.text,
+                  m.unread && m.text.isEmpty
+                      ? 'Картинка ещё не прочитана'
+                      : m.text,
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -353,21 +371,97 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           children: [
             Text(origin(m), style: Theme.of(c).textTheme.labelLarge),
             const SizedBox(height: 12),
+            if (m.image.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Image.file(
+                  File(m.image),
+                  height: 280,
+                  errorBuilder: (_, _, _) => const Text('Файл не найден'),
+                ),
+              ),
             SelectableText(m.text, style: Theme.of(c).textTheme.bodyLarge),
             const SizedBox(height: 12),
             TextButton.icon(
               onPressed: () {
                 Navigator.pop(c);
-                change(() => store.deleteMessage(m.id));
+                change(() => widget.engine.deleteMessage(m));
               },
               icon: const Icon(Icons.delete_outline),
               label: const Text('Удалить сообщение'),
             ),
+            if (m.image.isNotEmpty && !m.unread)
+              TextButton.icon(
+                onPressed: () async {
+                  Navigator.pop(c);
+                  await store.rereadImage(m.id);
+                  await sync();
+                },
+                icon: const Icon(Icons.refresh),
+                label: const Text('Прочитать картинку заново'),
+              ),
           ],
         ),
       ),
     ),
   );
+
+  void _add() => showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    builder: (c) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            leading: const Icon(Icons.content_paste),
+            title: const Text('Текст'),
+            onTap: () {
+              Navigator.pop(c);
+              _addMessage();
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.image_outlined),
+            title: const Text('Фото или скриншоты'),
+            subtitle: const Text('Нейросеть прочитает, что на них'),
+            onTap: () {
+              Navigator.pop(c);
+              _addImages();
+            },
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Future<void> _addImages() async {
+    final picked = await ImagePicker().pickMultiImage(
+      maxWidth: 2000,
+      maxHeight: 2000,
+      imageQuality: 88,
+    );
+    if (picked.isEmpty) return;
+    final dir = await widget.engine.imagesDir();
+    await dir.create(recursive: true);
+    for (final (i, x) in picked.indexed) {
+      final now = DateTime.now();
+      final id = '${now.microsecondsSinceEpoch}-$i';
+      final path = '${dir.path}/$id.jpg';
+      await x.saveTo(path);
+      await store.addMessage(
+        Message(
+          source: 'manual',
+          label: 'Вручную',
+          text: '',
+          time: now,
+          key: 'manual|$id',
+          image: path,
+        ),
+      );
+    }
+    await sync();
+  }
 
   Future<void> _addMessage() async {
     final text = TextEditingController(), from = TextEditingController();
@@ -588,6 +682,7 @@ class Connections extends StatefulWidget {
 class _ConnectionsState extends State<Connections> with WidgetsBindingObserver {
   AiConfig? ai;
   List<AppSource> apps = [];
+  List<Connector> connectors = [];
   String botName = '';
   bool access = false;
 
@@ -616,12 +711,14 @@ class _ConnectionsState extends State<Connections> with WidgetsBindingObserver {
   Future<void> load() async {
     final c = await e.aiConfig();
     final a = await e.apps();
+    final k = await e.connectors();
     final b = await e.store.get('tg_name') ?? '';
     final ok = Platform.isAndroid && await e.canReadNotifications();
     if (!mounted) return;
     setState(() {
       ai = c;
       apps = a;
+      connectors = k;
       botName = b;
       access = ok;
     });
@@ -657,7 +754,36 @@ class _ConnectionsState extends State<Connections> with WidgetsBindingObserver {
           'Поэтому подключайте только нужные чаты.',
         ),
       ),
-      _header('Приложения на телефоне'),
+      _header('Платформы'),
+      ListTile(
+        leading: const Icon(Icons.add_link),
+        title: const Text('Подключить любую платформу'),
+        subtitle: const Text('Нейросеть подберёт способы и подскажет шаги'),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: _connect,
+      ),
+      ListTile(
+        leading: const Icon(Icons.language),
+        title: const Text('Добавить сайт'),
+        subtitle: const Text('Войдите один раз, дальше он читается сам'),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: _addSite,
+      ),
+      for (final c in connectors)
+        ListTile(
+          leading: Icon(
+            c.option.method == Method.web ? Icons.language : Icons.sync,
+          ),
+          title: Text(c.name),
+          subtitle: Text(
+            c.option.method == Method.web
+                ? '${Uri.parse(c.option.url).host}, при открытии приложения'
+                : c.option.hosts.join(', '),
+          ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => _editConnector(c),
+        ),
+      _header('Уведомления приложений'),
       if (!Platform.isAndroid)
         const ListTile(
           leading: Icon(Icons.info_outline),
@@ -685,7 +811,8 @@ class _ConnectionsState extends State<Connections> with WidgetsBindingObserver {
             leading: const Icon(Icons.notifications_active_outlined),
             title: Text(s.label),
             subtitle: Text(
-              s.chats.isEmpty ? 'Все чаты' : 'Только чаты: ${s.chats}',
+              '${s.chats.isEmpty ? 'Все чаты' : 'Только чаты: ${s.chats}'}'
+              '${s.hide ? '. Уведомления скрываются' : ''}',
             ),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => _editApp(s),
@@ -731,6 +858,111 @@ class _ConnectionsState extends State<Connections> with WidgetsBindingObserver {
     ),
   );
 
+  Future<void> _connect() async {
+    final o = await Navigator.push<ConnectorOption>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ConnectPage(engine: e, android: Platform.isAndroid),
+      ),
+    );
+    if (o == null || !mounted) return;
+    await load();
+    switch (o.method) {
+      case Method.notifications:
+        await _addApp();
+      case Method.telegramBot:
+        await _editBot();
+      case _:
+        await widget.onChanged();
+    }
+  }
+
+  Future<void> _addSite() async {
+    final name = TextEditingController(), url = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Добавить сайт'),
+        scrollable: true,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: name,
+              decoration: const InputDecoration(
+                labelText: 'Название',
+                hintText: 'Журнал',
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: url,
+              keyboardType: TextInputType.url,
+              decoration: const InputDecoration(labelText: 'Адрес сайта'),
+            ),
+          ],
+        ),
+        actions: _dialogActions(c, 'Открыть'),
+      ),
+    );
+    if (ok != true || !mounted) return;
+    var u = url.text.trim();
+    if (!u.contains('://')) u = 'https://$u';
+    final valid = ConnectorOption.parse({'method': 'web', 'url': u}) != null;
+    if (!valid || name.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Нужны название и адрес, который начинается с https://',
+          ),
+        ),
+      );
+      return;
+    }
+    if (await openSite(context, e, name.text.trim(), u)) {
+      await load();
+      await widget.onChanged();
+    }
+  }
+
+  Future<void> _editConnector(Connector c) async {
+    final web = c.option.method == Method.web;
+    final r = await showDialog<String>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text(c.name),
+        content: const Text(
+          'Если отключить, уже собранные сообщения останутся в приложении.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(d, 'off'),
+            child: const Text('Отключить'),
+          ),
+          if (web)
+            TextButton(
+              onPressed: () => Navigator.pop(d, 'open'),
+              child: const Text('Войти или сменить страницу'),
+            ),
+          FilledButton(
+            onPressed: () => Navigator.pop(d),
+            child: const Text('Готово'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (r == 'off') {
+      await e.deleteConnector(c.id);
+      await load();
+    } else if (r == 'open' &&
+        await openSite(context, e, c.name, c.option.url)) {
+      await e.deleteConnector(c.id);
+      await load();
+      await widget.onChanged();
+    }
+  }
+
   Future<void> _addApp() async {
     final all = await e.installedApps();
     if (!mounted) return;
@@ -750,19 +982,37 @@ class _ConnectionsState extends State<Connections> with WidgetsBindingObserver {
 
   Future<void> _editApp(AppSource s) async {
     final chats = TextEditingController(text: s.chats);
+    var hide = s.hide;
     final r = await showDialog<bool?>(
       context: context,
       builder: (c) => AlertDialog(
         title: Text(s.label),
         scrollable: true,
-        content: TextField(
-          controller: chats,
-          decoration: const InputDecoration(
-            labelText: 'Какие чаты брать',
-            hintText: '7Б, школа',
-            helperText: 'Слова из названий чатов через запятую. Пусто: все чаты, включая личные.',
-            helperMaxLines: 3,
-          ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: chats,
+              decoration: const InputDecoration(
+                labelText: 'Какие чаты брать',
+                hintText: '7Б, школа',
+                helperText: 'Слова из названий чатов через запятую. Пусто: все чаты, включая личные.',
+                helperMaxLines: 3,
+              ),
+            ),
+            const SizedBox(height: 8),
+            StatefulBuilder(
+              builder: (_, set) => SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Скрывать уведомления'),
+                subtitle: const Text(
+                  'Сообщения этих чатов сразу попадают в «Сводку» и не висят на экране',
+                ),
+                value: hide,
+                onChanged: (v) => set(() => hide = v),
+              ),
+            ),
+          ],
         ),
         actions: [
           if (apps.any((x) => x.package == s.package))
@@ -781,7 +1031,7 @@ class _ConnectionsState extends State<Connections> with WidgetsBindingObserver {
     final next = [
       for (final x in apps)
         if (x.package != s.package) x,
-      if (r) AppSource(s.package, s.label, chats.text.trim()),
+      if (r) AppSource(s.package, s.label, chats.text.trim(), hide),
     ];
     await e.saveApps(next);
     await load();

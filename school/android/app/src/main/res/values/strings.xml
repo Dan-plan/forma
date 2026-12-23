@@ -6,4 +6,5 @@
     <string name="widget_all">Всё важное</string>
     <string name="widget_empty">Пока ничего нового</string>
     <string name="collector_name">Сводка: сбор сообщений</string>
+    <string name="image_failed">Не удалось открыть картинку</string>
 </resources>
