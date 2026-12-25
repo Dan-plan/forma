@@ -1089,7 +1089,7 @@ function showPop(b){if(popFor===b){hidePop();return}hidePop();const p=$('#pop');
 addEventListener('scroll',hidePop,true);addEventListener('resize',hidePop);
 
 /* ---------- обновления ---------- */
-const APP_VERSION='2026.12.25-1',SITE='https://dan-plan.github.io/forma/',ONSITE=location.hostname==='dan-plan.github.io';
+const APP_VERSION='2026.12.25-2',SITE='https://dan-plan.github.io/forma/',ONSITE=location.hostname==='dan-plan.github.io';
 const newer=(a,b)=>String(a).localeCompare(String(b),'en',{numeric:true})>0;
 async function checkUpdate(){try{const r=await fetch(SITE+'version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).version;
   if(!newer(v,APP_VERSION))return;
@@ -1151,18 +1151,33 @@ const PRESETS={'2109a':{name:'Грудь и плечи (21.09)',
     {id:'c2109_trapdl',name:'Становая тяга с трэп-грифом',m:['lowerback','glutes','hamstrings','quads','traps'],eq:'штанга',iso:false},
     {id:'c2109_revhyper',name:'Обратная гиперэкстензия с весом',m:['lowerback','glutes','hamstrings'],eq:'тренажёр',iso:true},
     {id:'c2109_ball',name:'Пресс с мячом',m:['abs'],eq:'своё тело',iso:true}],
-  items:[['lat_pd',4,8],['row_bb',3,8],['seated_row',3,10],['c2109_trapdl',3,8],['concentration',4,10],['cable_curl',3,12],['c2109_revhyper',3,8],['c2109_ball',3,40]]}};
-const presetPlan=pr=>S.plans.find(p=>Object.values(p.names||{}).includes(pr.name));
+  items:[['lat_pd',4,8],['row_bb',3,8],['seated_row',3,10],['c2109_trapdl',3,8],['concentration',4,10],['cable_curl',3,12],['c2109_revhyper',3,8],['c2109_ball',3,40]]},
+ '2012':{name:'План 20.12.26',plan:true,
+  custom:[
+    {id:'c2012_smithpress',name:'Жим из-за головы в Смите сидя',m:['delts_f','triceps'],eq:'Смит',iso:false},
+    {id:'c2012_cablekick',name:'Отведение руки в наклоне с нижнего блока',m:['triceps'],eq:'блок',iso:true},
+    {id:'c2109_trapdl',name:'Становая тяга с трэп-грифом',m:['lowerback','glutes','hamstrings','quads','traps'],eq:'штанга',iso:false},
+    {id:'c2012_absmach',name:'Пресс в тренажёре',m:['abs'],eq:'тренажёр',iso:true},
+    {id:'c2012_onearm',name:'Изолированные сгибания через скамью одной рукой',m:['biceps'],eq:'гантели',iso:true}],
+  days:[
+    ['Ноги и плечи',[['squat',3,8],['leg_press',3,10],['lunges',3,8],['c2012_smithpress',3,8],['front_raise',4,10],['lat_raise',4,10],['reverse_fly',4,10],['leg_raise',5,20]]],
+    ['Грудь и трицепс',[['bench',3,8],['incline_db',3,10],['dips',3,10],['french',3,12],['tri_pd',3,12],['c2012_cablekick',3,15],['woodchop',5,10]]],
+    ['Спина и бицепс',[['pullups',3,10],['row_bb',3,8],['c2109_trapdl',3,10],['hyperext',3,20],['c2012_absmach',3,20],['curl_bb',3,10],['incline_curl',3,10],['c2012_onearm',3,10]]]]}};
+const presetPlan=pr=>S.plans.find(p=>pr.plan?p.name===pr.name:Object.values(p.names||{}).includes(pr.name));
 function askPreset(){const m=location.hash.match(/^#add=(\w+)$/);if(!m)return;const pr=PRESETS[m[1]];
   history.replaceState(null,'','#plans');ui.view='plans';ui.edit=null;render();
   if(!pr)return;
-  if(presetPlan(pr)){toast('Эта тренировка уже есть в плане');return}
-  modal(head('Добавить тренировку?')+`<p class="mut">«${esc(pr.name)}», упражнений: ${pr.items.length}. Журнал тренировок не изменится.</p><div class="row"><button class="pri" data-a="preset-add" data-v="${m[1]}">${ic('check')} Добавить</button></div>`)}
+  if(presetPlan(pr)){toast(pr.plan?'Этот план уже добавлен':'Эта тренировка уже есть в плане');return}
+  modal(head(pr.plan?'Добавить план?':'Добавить тренировку?')+`<p class="mut">«${esc(pr.name)}», ${pr.plan?`тренировок: ${pr.days.length}. Он станет активным, старые планы останутся`:`упражнений: ${pr.items.length}`}. Журнал тренировок не изменится.</p><div class="row"><button class="pri" data-a="preset-add" data-v="${m[1]}">${ic('check')} Добавить</button></div>`)}
 function addPreset(id){const pr=PRESETS[id];if(!pr||presetPlan(pr))return;
   const have=new Set((S.custom||[]).map(e=>e.id));
   S.custom=[...(S.custom||[]),...pr.custom.filter(e=>!have.has(e.id)).map(e=>({...e,custom:true}))];rebuildEx();
+  const fill=items=>items.map(([ex,sets,reps])=>({ex,sets,reps,weight:hist(ex).slice(-1)[0]?.weight||0}));
+  if(pr.plan){const n={id:'p'+Date.now(),name:pr.name,days:{},names:{}};
+    pr.days.forEach(([name,items],i)=>{n.days[i+1]=fill(items);n.names[i+1]=name});
+    S.plans.push(n);S.active=n.id;save();closeModal();render();toast('План добавлен');return}
   let p=activePlan();if(!p){p={id:'p'+Date.now(),name:'Мой план',days:{}};S.plans.push(p);S.active=p.id}
-  const k=Math.max(0,...wkeys(p))+1;p.days[k]=pr.items.map(([ex,sets,reps])=>({ex,sets,reps,weight:hist(ex).slice(-1)[0]?.weight||0}));
+  const k=Math.max(0,...wkeys(p))+1;p.days[k]=fill(pr.items);
   p.names={...(p.names||{}),[k]:pr.name};save();closeModal();render();toast('Тренировка добавлена')}
 
 /* ---------- старт ---------- */
