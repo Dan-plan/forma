@@ -125,6 +125,8 @@ body:has(#sbar.show){padding-bottom:calc(140px + env(safe-area-inset-bottom))}
 .phadd{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--edge);border-radius:20px;padding:4px 12px;min-height:34px;color:var(--mut);cursor:pointer}
 .phadd.due{border-color:var(--acc);color:var(--on);background:var(--acc)}
 .phempty{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.sprog{position:sticky;top:0;z-index:2;height:5px;background:var(--dim)}.sprog i{display:block;height:100%;background:var(--acc);transition:width .4s}
+.gl{display:flex;align-items:center;gap:8px;margin-top:5px;flex-wrap:wrap}.gl.c{justify-content:center}.gl .bars{margin:0;min-width:60px;max-width:140px;flex:1}.gl.c .bars{flex:0 0 120px}
 .nextw{border-color:var(--acc)!important}.xbtn{padding:6px 10px}
 .exline{display:flex;gap:8px;align-items:stretch;margin-bottom:8px}.exline .exb{flex:1;margin:0}
 .gbtn{flex:none;min-height:40px;padding:6px 10px;font-size:13px;color:var(--mut);display:inline-flex;align-items:center;gap:6px}
@@ -715,6 +717,10 @@ function planRow(it){
   return `<li><div><div>${esc(e?.name||it.ex)}</div><small class="mut">${it.sets}×${it.reps} · ${p.cur?kg(p.cur)+' кг':'без веса'}</small>${bars}
   ${p.full&&p.cur?`<small class="acc">${ic('up')} попробуй ${kg(p.next)} кг</small>`:''}</div><div class="dl">${dl}</div></li>`;
 }
+/* прогресс к цели для экрана тренировки */
+function goalLine(it,center){const p=prog(it.ex,it);
+  return `<span class="gl${center?' c':''}"><span class="bars${p.full?' full':''}">${Array.from({length:p.need},(_,k)=>`<i class="${k<p.n?'on':''}"></i>`).join('')}</span>`+
+    (p.full&&p.cur?`<small class="acc">${ic('up')} пора: ${kg(p.next)} кг</small>`:`<small class="mut">цель ${p.n}/${p.need}</small>`)+`</span>`}
 function planCard(){
   const p=activePlan();
   if(!p)return `<section class="card"><h2 class="ttl">план</h2><p class="mut">Плана пока нет.</p><button data-a="plan-new">${ic('plus')} Создать план</button></section>`;
@@ -828,9 +834,19 @@ function vHistory(){
     const v=w.items.reduce((a,i)=>a+vol(i),0),p=S.plans.find(p=>p.id===w.plan);
     out+=`<button class="hrow" data-a="hopen" data-v="${w.id}"><span>${fdate(w.start)} · ${DAYS[wday(d)]}${w.day&&p?` <small class="mut">${esc(p.name)}</small>`:''}</span><span class="mut">${fmin(w.end-w.start)}</span>
     <small class="mut">${w.items.length} упр. · ${w.items.reduce((a,i)=>a+i.sets,0)} подх.</small><small class="mut">${num(v)} кг</small></button>`;
-    if(ui.open[w.id])out+=`<div class="det">${w.items.map(i=>`<div><span>${esc(exName(i.ex))}</span><span>${i.sets}×${i.reps}${i.weight?' × '+kg(i.weight)+' кг':''} · ${fmin((i.end||0)-(i.start||0))}</span></div>`).join('')}<button data-a="hdel" data-v="${w.id}" style="margin-top:6px">${ic('x')} Удалить тренировку</button></div>`;
+    if(ui.open[w.id])out+=`<div class="det">${w.items.map(i=>`<div><span>${esc(exName(i.ex))}</span><span>${i.sets}×${i.reps}${i.weight?' × '+kg(i.weight)+' кг':''} · ${fmin((i.end||0)-(i.start||0))}</span></div>`).join('')}<div class="row" style="margin-top:6px"><button data-a="hedit" data-v="${w.id}">${ic('edit')} Изменить</button><button data-a="hdel" data-v="${w.id}">${ic('x')} Удалить</button></div></div>`;
   }
-  return `<h1 style="font-size:20px;margin:0 0 12px">История</h1><section class="card">${out||'<p class="mut">Тренировок пока нет.</p>'}</section>`;
+  return `<div class="row sp" style="margin:0 0 12px"><h1 style="font-size:20px;margin:0">История</h1><button data-a="hnew">${ic('plus')} Добавить вручную</button></div><section class="card">${out||'<p class="mut">Тренировок пока нет.</p>'}</section>`;
+}
+/* ---- редактор тренировки из истории ---- */
+const dkeyIn=t=>dkey(new Date(t)),hmIn=t=>{const d=new Date(t);return pad(d.getHours())+':'+pad(d.getMinutes())};
+function hEditModal(){const w=ui.he;
+  modal(head(w.isNew?'Новая тренировка':'Изменить тренировку')+`<div class="f3"><div class="fld"><label class="mut" for="hed"><small>дата</small></label><input id="hed" type="date" data-f="hed" value="${dkeyIn(w.start)}"></div>
+  <div class="fld"><label class="mut" for="het"><small>начало</small></label><input id="het" type="time" data-f="het" value="${hmIn(w.start)}"></div>
+  <div class="fld"><label class="mut" for="hdur"><small>длит., мин</small></label><input id="hdur" type="text" inputmode="numeric" data-f="hdur" value="${Math.round((w.end-w.start)/60000)}"></div></div>
+  ${w.items.length?`<div class="pit mut"><small>упражнение</small><small>подх.</small><small>повт.</small><small>кг</small><span></span></div>`:'<p class="mut"><small>Добавь упражнения</small></p>'}
+  ${w.items.map((it,i)=>`<div class="pit"><span>${esc(exName(it.ex))}</span>${['sets','reps','weight'].map(k=>`<input type="text" inputmode="${k==='weight'?'decimal':'numeric'}" data-f="he" data-i="${i}" data-k="${k}" value="${it[k]}" aria-label="${k}">`).join('')}<button data-a="he-rm" data-v="${i}" aria-label="Убрать">${ic('x')}</button></div>`).join('')}
+  <div class="row" style="margin-top:10px"><button data-a="picker" data-v="hedit">${ic('plus')} Упражнение</button><button class="pri" data-a="he-save" style="flex:1">${ic('check')} Сохранить</button></div>`)
 }
 
 /* ---- настройки и API ---- */
@@ -889,10 +905,13 @@ function sbar(){const b=$('#sbar'),s=S.session,open=$('#sess').classList.contain
   const it=s.cur!=null?s.items[s.cur]:null;b.querySelector('span').textContent=it?exName(it.ex):'Тренировка идёт';b.classList.add('show')}
 function renderSess(){
   const s=S.session,el=$('#sess');if(!s){el.classList.remove('show');return}
+  const pct=s.items.length?Math.round(s.items.filter(i=>i.done).length/s.items.length*100):0;
+  const sbarTop=`<div class="sprog" role="progressbar" aria-label="Выполнено упражнений" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>`;
   if(s.cur!=null){const it=s.items[s.cur];
-    el.innerHTML=`<div class="ovin"><div class="row sp"><button data-a="sess-back">${ic('back')} К списку</button><button class="mini" data-a="sess-min" aria-label="Свернуть тренировку">${ic('down')} свернуть</button><small class="mut">всего <span data-tick="sess">${fdur(Date.now()-s.start)}</span></small></div>
+    el.innerHTML=`${sbarTop}<div class="ovin"><div class="row sp"><button data-a="sess-back">${ic('back')} К списку</button><button class="mini" data-a="sess-min" aria-label="Свернуть тренировку">${ic('down')} свернуть</button><small class="mut">всего <span data-tick="sess">${fdur(Date.now()-s.start)}</span></small></div>
     <p class="mut" style="text-align:center;margin:28px 0 0">выполняется</p><h2 style="text-align:center;margin:4px 0">${esc(exName(it.ex))}</h2>
     <p class="mut" style="text-align:center;margin:0">цель ${it.sets}×${it.reps}${it.weight?' · '+kg(it.weight)+' кг':''}</p>
+    <div style="text-align:center;margin-top:6px">${goalLine(it,true)}</div>
     <div class="row" style="justify-content:center;margin-top:10px">${guideBtn(it.ex,'Гайд по технике')}</div>
     <div class="clock" data-tick="ex">${fdur(Date.now()-it.start)}</div>
     <div class="row" style="justify-content:center">${[60,90,120,180].map(x=>`<button data-a="rest" data-v="${x}">${ic('clock')} отдых ${x}с</button>`).join('')}</div><div class="restbox" hidden><span>отдых</span><b data-tick="rest">0:00</b><button data-a="rest-off">${ic('x')} стоп</button></div></div>
@@ -900,16 +919,17 @@ function renderSess(){
     return}
   const done=s.items.filter(i=>i.done).length;
   const spl=S.plans.find(p=>p.id===s.plan);
-  el.innerHTML=`<div class="ovin"><div class="row sp"><button class="mini" data-a="sess-min" aria-label="Свернуть тренировку">${ic('down')} свернуть</button><small class="mut">${s.day!=null&&spl?esc(wname(spl,s.day)):'тренировка'}</small><small class="mut">${done}/${s.items.length}</small></div>
+  el.innerHTML=`${sbarTop}<div class="ovin"><div class="row sp"><button class="mini" data-a="sess-min" aria-label="Свернуть тренировку">${ic('down')} свернуть</button><small class="mut">${s.day!=null&&spl?esc(wname(spl,s.day)):'тренировка'}</small><small class="mut">${done}/${s.items.length}</small></div>
   <div class="clock" data-tick="sess">${fdur(Date.now()-s.start)}</div><div class="restbox" hidden><span>отдых</span><b data-tick="rest">0:00</b><button data-a="rest-off">${ic('x')} стоп</button></div>
-  ${s.items.map((it,i)=>`<div class="exline">`+(it.done?`<div class="exb done btn" style="border:1px dashed var(--edge);border-radius:4px;padding:8px 12px"><span>${esc(exName(it.ex))}<br><small>${it.sets}×${it.reps}${it.weight?' × '+kg(it.weight)+' кг':''} · ${fdur(it.end-it.start)}</small></span><span class="ck">${ic('check')}</span></div>`
-    :`<button class="exb" data-a="ex-start" data-v="${i}"><span>Начать «${esc(exName(it.ex))}»<br><small class="mut">${it.sets}×${it.reps}${it.weight?' · '+kg(it.weight)+' кг':''}</small></span><span class="ck"></span></button>`)+guideBtn(it.ex)+(it.done?'':`<button class="gbtn xbtn" data-a="ex-rm" data-v="${i}" aria-label="Убрать «${esc(exName(it.ex))}» из тренировки">${ic('x')}</button>`)+`</div>`).join('')}
+  ${s.items.map((it,i)=>`<div class="exline">`+(it.done?`<button class="exb done" data-a="ex-edit" data-v="${i}" aria-label="Изменить «${esc(exName(it.ex))}»" style="border-style:dashed"><span>${esc(exName(it.ex))}<br><small>${it.sets}×${it.reps}${it.weight?' × '+kg(it.weight)+' кг':''} · ${fdur(it.end-it.start)} · ${ic('edit')}</small></span><span class="ck">${ic('check')}</span></button>`
+    :`<button class="exb" data-a="ex-start" data-v="${i}"><span>Начать «${esc(exName(it.ex))}»<br><small class="mut">${it.sets}×${it.reps}${it.weight?' · '+kg(it.weight)+' кг':''}</small>${goalLine(it)}</span><span class="ck"></span></button>`)+guideBtn(it.ex)+(it.done?'':`<button class="gbtn xbtn" data-a="ex-rm" data-v="${i}" aria-label="Убрать «${esc(exName(it.ex))}» из тренировки">${ic('x')}</button>`)+`</div>`).join('')}
   <button data-a="picker" data-v="sess" style="width:100%">${ic('plus')} Добавить упражнение</button></div>
   <div class="foot"><div><button data-a="sess-cancel">Отменить</button><button class="pri" data-a="sess-end">Закончить тренировку</button></div></div>`;
 }
 function logForm(){
-  const it=S.session.items[S.session.cur];
+  const it=S.session.items[S.session.cur],pg=prog(it.ex,it);
   modal(head(esc(exName(it.ex)))+`<p class="mut" style="margin-top:0"><small>Время упражнения: ${fdur(Date.now()-it.start)}</small></p>
+  ${pg.full&&pg.cur?`<p style="margin:0 0 10px"><button class="chip on" data-a="lw-set" data-v="${pg.next}">${ic('up')} пора: ${kg(pg.next)} кг</button></p>`:''}
   <div class="f3"><div class="fld"><label class="mut" for="ls"><small>подходы</small></label><input id="ls" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" min="0" value="${it.sets}"></div>
   <div class="fld"><label class="mut" for="lr"><small>повторы</small></label><input id="lr" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" min="0" value="${it.reps}"></div>
   <div class="fld"><label class="mut" for="lw"><small>вес, кг</small></label><input id="lw" type="text" inputmode="decimal" autocomplete="off" step="0.25" min="0" value="${it.weight}"></div></div>
@@ -1025,7 +1045,22 @@ document.addEventListener('click',e=>{
     case 'pg':ui.pg=ui.pg===v?null:v;$('#pgs').innerHTML=pgChips();$('#plist').innerHTML=pickerHTML();break;
     case 'pick':{const w=hist(v)?.slice(-1)[0]?.weight||0;
       if(ui.pick==='plan'){const p=S.plans.find(p=>p.id===ui.edit);(p.days[ui.day]=p.days[ui.day]||[]).push({ex:v,sets:3,reps:10,weight:w});save();closeModal();render()}
-      else if(ui.pick==='sess'&&s){s.items.push({ex:v,sets:3,reps:10,weight:w,done:false});save();closeModal();renderSess()}break}
+      else if(ui.pick==='sess'&&s){s.items.push({ex:v,sets:3,reps:10,weight:w,done:false});save();closeModal();renderSess()}
+      else if(ui.pick==='hedit'&&ui.he){ui.he.items.push({ex:v,sets:3,reps:10,weight:w});closeModal();hEditModal()}break}
+    case 'hedit':{const w=S.workouts.find(x=>x.id===v);ui.he=JSON.parse(JSON.stringify(w));hEditModal();break}
+    case 'hnew':{const t=new Date();t.setMinutes(0,0,0);ui.he={id:'w'+Date.now(),start:t.getTime()-3600e3,end:t.getTime(),plan:null,day:null,items:[],isNew:true};hEditModal();break}
+    case 'he-rm':ui.he.items.splice(+v,1);hEditModal();break;
+    case 'he-save':{const w=ui.he;if(!w.items.length){toast('Добавь хотя бы одно упражнение');break}
+      const st=new Date(($('#hed').value||dkeyIn(w.start))+'T'+($('#het').value||'12:00')).getTime(),dur=Math.max(1,pnum($('#hdur').value)||Math.round((w.end-w.start)/60000));
+      if(isNaN(st)){toast('Проверь дату');break}
+      const per=dur*60000/w.items.length;w.items.forEach((it,i)=>{it.start=Math.round(st+i*per);it.end=Math.round(st+(i+1)*per)});
+      const out={id:w.id,start:st,end:st+dur*60000,plan:w.plan||null,day:w.day??null,items:w.items.map(({ex,sets,reps,weight,start,end})=>({ex,sets,reps,weight,start,end}))};
+      S.workouts=[...S.workouts.filter(x=>x.id!==w.id),out];ui.he=null;save();closeModal();render();toast(w.isNew?'Тренировка добавлена':'Изменения сохранены');break}
+    case 'ex-edit':{const it=s.items[+v];modal(head(esc(exName(it.ex)))+`<div class="f3"><div class="fld"><label class="mut" for="es"><small>подходы</small></label><input id="es" type="text" inputmode="numeric" value="${it.sets}"></div><div class="fld"><label class="mut" for="er"><small>повторы</small></label><input id="er" type="text" inputmode="numeric" value="${it.reps}"></div><div class="fld"><label class="mut" for="ew"><small>вес, кг</small></label><input id="ew" type="text" inputmode="decimal" value="${it.weight}"></div></div>
+      <div class="row"><button data-a="ex-undo" data-v="${v}">Снять отметку</button><button class="pri" style="flex:1" data-a="ex-edit-save" data-v="${v}">${ic('check')} Сохранить</button></div>`);break}
+    case 'ex-edit-save':{const it=s.items[+v];it.sets=pnum($('#es').value);it.reps=pnum($('#er').value);it.weight=pnum($('#ew').value);save();closeModal();renderSess();break}
+    case 'ex-undo':{const it=s.items[+v];it.done=false;delete it.end;save();closeModal();renderSess();break}
+    case 'lw-set':$('#lw').value=v;break;
     case 'hopen':ui.open[v]=!ui.open[v];render();break;
     case 'hdel':modal(head('Удалить тренировку?')+`<div class="row"><button data-a="close">Отмена</button><button class="pri" data-a="hdel-yes" data-v="${v}">Удалить</button></div>`);break;
     case 'hdel-yes':S.workouts=S.workouts.filter(w=>w.id!==v);save();closeModal();render();break;
@@ -1057,6 +1092,8 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',e=>{
   const t=e.target,f=t.dataset.f;if(!f)return;
   if(f==='cxe'){ui.cx.eq=t.value;return}
+  if(f==='he'&&ui.he){ui.he.items[+t.dataset.i][t.dataset.k]=pnum(t.value);return}
+  if(f==='hed'||f==='het'||f==='hdur')return;
   if(f==='wname'){const p=S.plans.find(p=>p.id===ui.edit);if(p){p.names={...(p.names||{}),[ui.day]:t.value.trim()||wname({days:p.days},ui.day)};save();render()}return}
   if(f==='photo'){const file=t.files?.[0];t.value='';if(file)addPhoto(file);return}
   if(f==='flag'){ui.flags[t.value]=t.checked?1:0;$('#clist').innerHTML=chartsList();drawCharts()}
@@ -1089,7 +1126,7 @@ function showPop(b){if(popFor===b){hidePop();return}hidePop();const p=$('#pop');
 addEventListener('scroll',hidePop,true);addEventListener('resize',hidePop);
 
 /* ---------- обновления ---------- */
-const APP_VERSION='2026.12.25-2',SITE='https://dan-plan.github.io/forma/',ONSITE=location.hostname==='dan-plan.github.io';
+const APP_VERSION='2026.12.31-1',SITE='https://dan-plan.github.io/forma/',ONSITE=location.hostname==='dan-plan.github.io';
 const newer=(a,b)=>String(a).localeCompare(String(b),'en',{numeric:true})>0;
 async function checkUpdate(){try{const r=await fetch(SITE+'version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).version;
   if(!newer(v,APP_VERSION))return;
